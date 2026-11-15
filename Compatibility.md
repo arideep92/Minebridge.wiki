@@ -1,11 +1,4 @@
-<html><head></head><body><h1><span>MineBridge Compatibility</span></h1><p><span>MineBridge is designed for </span><strong><span>Minecraft Java Edition</span></strong><span> servers running Bukkit-compatible server software.</span></p><p><span>This page documents supported server platforms, Java requirements, API compatibility, and testing information for </span><strong><span>MineBridge v1.2.0</span></strong><span>.</span></p><h2><span>1. Supported Server Platforms</span></h2>
-Server Platform | Compatibility | Status
--- | -- | --
-Paper | Supported | Tested
-Purpur | Supported | Tested
-Spigot | API-compatible target | Not independently verified
-
-<h2><span>5. Reporting Compatibility Issues</span></h2><p><span>If you encounter compatibility problems, please provide:</span></p><ol start="1"><li><p><span>Minecraft server version.</span></p></li><li><p><span>Server software (Paper, Purpur, or Spigot).</span></p></li><li><p><span>Java version.</span></p></li><li><p><span>MineBridge version.</span></p></li><li><p><span>Relevant console errors or stack traces.</span></p></li></ol><p><span>Report issues through the </span><a href="https://github.com/aridrochatterjee/Minebridge/issues"><span>GitHub Issues</span></a><span> page.</span></p><h2><span>Need Help?</span></h2><ul><li><p><a href="app://-/Installation"><span>Installation Guide</span></a></p></li><li><p><a href="app://-/Configuration"><span>Configuration Guide</span></a></p></li><li><p><a href="app://-/Features"><span>Features</span></a></p></li><li><p><a href="app://-/Commands-and-Permissions"><span>Commands &amp; Permissions</span></a></p></li><li><p><a href="https://github.com/aridrochatterjee/Minebridge"><span>GitHub Repository</span></a></p></li></ul><div><hr></div><p><em><span>MineBridge — Connecting Minecraft communities with Discord.</span></em></p></body></html># MineBridge Compatibility
+# MineBridge Compatibility
 
 MineBridge is designed for **Minecraft Java Edition** servers running Bukkit-compatible server software.
 
@@ -32,15 +25,13 @@ Make sure your server is running a compatible Java runtime before installing Min
 
 ## 3. Compatibility Notes
 
-- MineBridge is built using the Bukkit-compatible plugin architecture.
-- Paper and Purpur are supported server platforms.
-- Spigot compatibility is an API target and should not be considered independently verified.
-- Some features may behave differently depending on the server implementation and version.
+- MineBridge uses the Bukkit-compatible plugin architecture.
+- Paper and Purpur are supported platforms.
+- Spigot is an API-compatible target but has not been independently verified.
+- Some features may behave differently depending on server implementation and version.
 - Discord integration requires a valid Discord bot application and bot token.
 
 ## 4. Tested Environment
-
-The following environments have been tested during development:
 
 | Environment | Result |
 |---|---|
@@ -62,15 +53,15 @@ If you encounter compatibility problems, please provide:
 4. MineBridge version.
 5. Relevant console errors or stack traces.
 
-Report issues through the [[GitHub Issues](https://github.com/aridrochatterjee/Minebridge/issues)](https://github.com/aridrochatterjee/Minebridge/issues) page.
+Report issues through [GitHub Issues](https://github.com/aridrochatterjee/Minebridge/issues).
 
 ## Need Help?
 
-- [[Installation Guide](app://-/Installation)](Installation)
-- [[Configuration Guide](app://-/Configuration)](Configuration)
-- [[Features](app://-/Features)](Features)
-- [[Commands & Permissions](app://-/Commands-and-Permissions)](Commands-and-Permissions)
-- [[GitHub Repository](https://github.com/aridrochatterjee/Minebridge)](https://github.com/aridrochatterjee/Minebridge)
+- [Installation Guide](Installation)
+- [Configuration Guide](Configuration)
+- [Features](Features)
+- [Commands & Permissions](Commands-and-Permissions)
+- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
 
 ---
 
