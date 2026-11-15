@@ -1,7 +1,11 @@
 <html><head></head><body><h1><span>MineBridge Compatibility</span></h1><p><span>MineBridge is designed for Minecraft Java Edition servers running Bukkit-compatible server software.</span></p><p><span>This page documents the supported platforms, Java requirements, and compatibility information for MineBridge v1.2.0.</span></p><div><hr></div><h2><span>1. Supported Server Platforms</span></h2>
 Server Platform | Compatibility
 -- | --
-Paper | Tested
+| Server Platform | Compatibility |
+|---|---|
+| Paper | Tested |
+| Purpur | Tested |
+| Spigot | API compatibility target; not independently verified |Paper | Tested
 Purpur | Tested
 Spigot | API compatibility target; not independently verified
 
