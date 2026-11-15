@@ -1,19 +1,9 @@
-<html><head></head><body><h1><span><span>MineBridge Features</span></span></h1><p><span><span>MineBridge provides a collection of Minecraft-to-Discord integration features designed to keep your Minecraft community connected, informed, and engaged.</span></span></p><p><span><span>This page covers the main features available in MineBridge v1.2.0 and explains how they work.</span></span></p><div><hr></div><h2><span><span>1. Chat Relay</span></span></h2><p><span><span>Chat Relay connects Minecraft chat with your Discord server.</span></span></p><p><span><span>Messages sent by players in Minecraft can be forwarded to a configured Discord channel. Discord messages can also be relayed back into Minecraft.</span></span></p><p><strong><span><span>Features:</span></span></strong></p><ul><li><p><span><span>Minecraft-to-Discord messaging.</span></span></p></li><li><p><span><span>Discord-to-Minecraft messaging.</span></span></p></li><li><p><span><span>Customizable message formats.</span></span></p></li><li><p><span><span>Player name formatting.</span></span></p></li><li><p><span><span>Timestamp placeholders.</span></span></p></li></ul><p><strong><span><span>Configuration:</span></span></strong></p><pre><code><span><span>features:
-  chat-relay: true</span></span></code></pre><p><strong><span><span>Message placeholders:</span></span></strong></p>
-Placeholder | Description
--- | --
-{player} | Player name
-{display_name} | Player display name
-{username} | Discord username
-{message} | Message content
-{timestamp} | UTC timestamp
 
-<p><strong><span><span>Configuration:</span></span></strong></p><pre><code><span><span>features:
-  player-list: true</span></span></code></pre><div><hr></div><h2><span><span>9. Configurable Notifications</span></span></h2><p><span><span>MineBridge is designed to give server administrators control over how events are communicated.</span></span></p><p><span><span>Administrators can customize:</span></span></p><ul><li><p><span><span>Notification messages.</span></span></p></li><li><p><span><span>Event categories.</span></span></p></li><li><p><span><span>Discord channel IDs.</span></span></p></li><li><p><span><span>Embed titles and descriptions.</span></span></p></li><li><p><span><span>Embed colors.</span></span></p></li><li><p><span><span>Feature availability.</span></span></p></li></ul><p><span><span>Most settings can be managed through the generated </span></span><code><span><span>config.yml</span></span></code><span><span> file.</span></span></p><div><hr></div><h2><span><span>Compatibility</span></span></h2><p><span><span>MineBridge is designed for compatible Minecraft Java Edition servers using supported Bukkit-based server platforms.</span></span></p><p><span><span>Check the </span></span><a href="app://-/Compatibility"><span><span>Compatibility</span></span></a><span><span> page for supported server platforms and Java requirements.</span></span></p><div><hr></div><h2><span><span>Need Help?</span></span></h2><p><span><span>If you encounter problems configuring MineBridge, visit:</span></span></p><ul><li><p><a href="app://-/Installation"><span><span>Installation Guide</span></span></a></p></li><li><p><a href="app://-/Configuration"><span><span>Configuration Guide</span></span></a></p></li><li><p><a href="app://-/Commands-and-Permissions"><span><span>Commands &amp; Permissions</span></span></a></p></li><li><p><a href="app://-/Troubleshooting"><span><span>Troubleshooting</span></span></a></p></li></ul><p><strong><span><span>Project Links:</span></span></strong></p><ul><li><p><span><span>[GitHub Repository](</span></span><a href="https://github.com/aridrochatte"><span><span>https://github.com/aridrochatte</span></span></a><span><span> rjee/Minebridge)</span></span></p></li><li><p><a href="https://modrinth.com/plugin/minebridge"><span><span>Modrinth</span></span></a></p></li></ul><div><hr></div><p><em><span><span>MineBridge — Connecting Minecraft communities with Discord.</span></span></em></p></body></html># MineBridge Features
+# MineBridge Features
 
 MineBridge provides a collection of Minecraft-to-Discord integration features designed to keep your Minecraft community connected, informed, and engaged.
 
-This page covers the main features available in MineBridge v1.2.0 and explains how they work.
+This page covers the main features available in **MineBridge v1.2.0** and explains how they work.
 
 ---
 
@@ -37,7 +27,7 @@ features:
   chat-relay: true
 ```
 
-**Message placeholders:**
+**Message Placeholders:**
 
 | Placeholder | Description |
 |---|---|
@@ -105,7 +95,7 @@ MineBridge tracks player deaths and can broadcast death announcements to Minecra
 
 Death notifications support different death categories, allowing administrators to customize which events are announced.
 
-**Supported categories:**
+**Supported Categories:**
 
 | Category | Description |
 |---|---|
@@ -156,8 +146,7 @@ Players can share their achievements without manually posting screenshots or mes
 - Customizable messages and embed formatting.
 - Advancement category controls.
 
-**Supported categories:**
-
+**Supported Categories:**
 - Story
 - Nether
 - End
@@ -211,7 +200,7 @@ Administrators can enable server status reporting to display the current number 
 
 The status message supports configurable formatting.
 
-**Available placeholders:**
+**Available Placeholders:**
 
 | Placeholder | Description |
 |---|---|
@@ -231,7 +220,7 @@ features:
 
 MineBridge supports player-list messages that display who is currently online.
 
-**Available placeholders:**
+**Available Placeholders:**
 
 | Placeholder | Description |
 |---|---|
@@ -264,7 +253,7 @@ Most settings can be managed through the generated `config.yml` file.
 
 ---
 
-## [Compatibility](app://-/Compatibility)
+## 10. Compatibility
 
 MineBridge is designed for compatible Minecraft Java Edition servers using supported Bukkit-based server platforms.
 
@@ -276,15 +265,15 @@ Check the [Compatibility](Compatibility) page for supported server platforms and
 
 If you encounter problems configuring MineBridge, visit:
 
-- [[Installation Guide](app://-/Installation)](Installation)
-- [[Configuration Guide](app://-/Configuration)](Configuration)
-- [[Commands & Permissions](app://-/Commands-and-Permissions)](Commands-and-Permissions)
-- [[Troubleshooting](app://-/Troubleshooting)](Troubleshooting)
+- [Installation Guide](Installation)
+- [Configuration Guide](Configuration)
+- [Commands & Permissions](Commands-and-Permissions)
+- [Troubleshooting](Troubleshooting)
 
 **Project Links:**
 
-- [GitHub Repository](https://github.com/aridrochatte rjee/Minebridge)
-- [[Modrinth](https://modrinth.com/plugin/minebridge)](https://modrinth.com/plugin/minebridge)
+- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
+- [Modrinth](https://modrinth.com/plugin/minebridge)
 
 ---
 
