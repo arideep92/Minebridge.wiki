@@ -96,5 +96,3 @@ Useful Links
 - [Modrinth Page](https://modrinth.com/plugin/minebridge?utm_source=chatgpt.com)
 
 Happy coding!
-
-**Next page: Building from Source.** We'll keep that separate so developers can follow the build process without searching through this guide.
