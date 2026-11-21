@@ -1,127 +1,127 @@
 # Frequently Asked Questions
 
+---
+
+## Table of Contents
+
+1. [General](#general)
+2. [Installation & Lifecycle](#installation--lifecycle)
+3. [Chat, Privacy & Scoping](#chat-privacy--scoping)
+4. [Integrations & Placeholders](#integrations--placeholders)
+5. [Commands & Administration](#commands--administration)
+6. [Security](#security)
+
+---
+
 ## General
 
 ### What is MineBridge?
+MineBridge is a lightweight, high-performance Minecraft-to-Discord bridge plugin for Paper, Purpur, and Spigot 1.20.6 servers. It connects in-game chat and events (joins, leaves, deaths, advancements) with Discord channels.
 
-MineBridge is a Minecraft plugin that connects your Minecraft server with Discord. It provides chat integration and announcements for various in-game events.
+### What integration modes does MineBridge support?
+MineBridge 1.3.1 supports exactly two distinct integration modes:
+- **`BOT` Mode**: Bidirectional Minecraft ↔ Discord synchronization powered by JDA (Java Discord API). Allows Discord users to chat into Minecraft and in-game players to chat into Discord.
+- **`WEBHOOK` Mode**: Lightweight outbound-only (Minecraft → Discord) delivery using Discord webhooks. Does not require creating a Discord bot application or running gateway threads.
 
-### Is MineBridge free?
+### Which Minecraft versions and platforms are supported?
+MineBridge targets Java 21 and the Spigot API 1.20.6. It is compiled and fully verified against Paper 1.20.6 and Purpur 1.20.6, taking advantage of modern Paper Adventure features where available.
 
-Check the [GitHub repository](https://github.com/aridrochatterjee/Minebridge) for the current license and distribution details.
+---
 
-### Where can I download MineBridge?
+## Installation & Lifecycle
 
-You can find MineBridge on:
+### Why did MineBridge show an `INVALID_CONFIGURATION` warning on first startup?
+In MineBridge 1.3.1, missing or unconfigured credentials (such as an empty bot token or webhook URL) do **not** disable the plugin or crash the server. MineBridge enters the non-fatal `INVALID_CONFIGURATION` state while keeping in-game commands and Minecraft event listeners active. Once you enter your credentials into `plugins/MineBridge/config.yml`, simply run `/mb reload` to transition directly into active operation without restarting the server.
 
-- [Modrinth](https://modrinth.com/plugin/minebridge)
-- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
+### Do I need to restart my Minecraft server when modifying `config.yml`?
+No. Running `/minebridge reload` (or `/mb reload`) dynamically validates configuration changes and updates integration services in-place. If any errors are detected in the configuration candidate, the reload safely aborts without affecting the running service.
 
-## Installation and Setup
+### Can I switch between BOT and WEBHOOK modes without restarting?
+Yes. Changing `discord.mode` in `config.yml` and executing `/mb reload` triggers runtime mode switching:
+- **BOT → WEBHOOK**: Shuts down bot gateway threads, initializes the webhook worker, and reroutes listeners.
+- **WEBHOOK → BOT**: Shuts down the webhook background worker, initializes JDA, and logs in the bot.
 
-### Which Minecraft server software does MineBridge support?
+---
 
-MineBridge is designed for Bukkit-compatible Minecraft servers. It has been tested on Paper and Purpur.
+## Chat, Privacy & Scoping
 
-Compatibility with other server software may vary.
+### Why aren't private messages (`/msg`, `/tell`) or party chat appearing in Discord?
+MineBridge includes a strict `ChatClassifier` designed to protect player privacy. It automatically excludes:
+- Private whispers (`/msg`, `/tell`, `/whisper`, `/r`)
+- Channel-prefixed messages (`[Party]`, `[Staff]`, `[Local]`, `[Faction]`, etc.)
+- In-game commands
+- Messages cancelled by other plugins
 
-### Where is the configuration file?
+This ensures private conversations are never inadvertently leaked to Discord.
 
-After starting the server with MineBridge installed, find the configuration file at:
+### Can I restrict chat synchronization to specific worlds?
+Yes. Using `chat.cross-world.mode`, you can choose:
+- **`GLOBAL`** (default): Relays messages only if delivered to all online players server-wide.
+- **`PER_WORLD`**: Relays messages if delivered to all players in the sender's current world.
+- **`FILTERED`**: Relays messages only if the sender is located in a world specified in `chat.cross-world.enabled-worlds`.
 
-`plugins/MineBridge/config.yml`
+### How does MineBridge prevent duplicate messages on Paper servers?
+MineBridge incorporates `ChatDeduplicator`, which maintains a thread-safe sliding 2.0-second time-window cache keyed by `(PlayerUUID, MessageContent)`. Even when dual chat pipelines (Paper Adventure `AsyncChatEvent` and standard Bukkit chat) or reload events trigger simultaneously, duplicate relays are suppressed.
 
-### How do I connect my Discord bot?
+---
 
-1. Create a Discord application in the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Add a bot to your application.
-3. Copy the bot token.
-4. Add the token to the MineBridge configuration.
-5. Set the Discord channel ID.
-6. Restart your Minecraft server.
+## Integrations & Placeholders
 
-For better security, use the `MINEBRIDGE_BOT_TOKEN` environment variable instead of putting your token directly in the configuration file.
+### Which third-party plugins are supported?
+MineBridge 1.3.1 includes native, optional hooks for five plugins:
+1. **LuckPerms**: Player prefixes (`{prefix}`) and suffixes (`{suffix}`).
+2. **Vault**: Fallback chat prefix and group metadata when LuckPerms is absent.
+3. **EssentialsX**: Player nicknames (`{nickname}`, `{display_name}`) while preserving actual username (`{player}`) for moderation.
+4. **Multiverse-Core**: World aliases (`{world_alias}`).
+5. **PlaceholderAPI**: Administrator message template expansions (`%...%`).
 
-### Do I need to restart the server after changing the configuration?
+### Are any of these integrations required?
+No. All five integrations are **100% optional soft dependencies**. If none are installed, MineBridge operates normally using native Bukkit metadata.
 
-A restart is the safest way to ensure configuration changes are applied. Check the command documentation before relying on a reload.
+### Does PlaceholderAPI parse player chat messages?
+No. For security reasons, PlaceholderAPI expansion is **strictly restricted to administrator configuration templates** before message formatting occurs. Player chat text (`{message}`) is never evaluated by PlaceholderAPI, preventing arbitrary placeholder execution or injection exploits.
 
-## Features
+---
 
-### Can MineBridge relay Minecraft chat to Discord?
+## Commands & Administration
 
-The configuration includes a `chat-relay` feature toggle. Enable it in `config.yml` to use the configured chat-relay functionality.
+### What commands are available?
+All commands can be accessed via `/minebridge` or `/mb`:
+- `/mb help` — Command overview.
+- `/mb status` — Mode-aware integration health, queue diagnostics, and uptime.
+- `/mb server` — Online player count and server capacity.
+- `/mb players` — Online player list.
+- `/mb reload` — Validates and reloads configuration in-place.
 
-### Can MineBridge announce player deaths?
+### What permissions are needed?
+The primary administrative permission is `minebridge.admin` (defaults to OP). It grants access to `/mb reload` and receives startup update notifications from the Modrinth update checker.
 
-Yes. The configuration includes death-message settings for Minecraft and Discord, with separate categories for different causes of death.
+### Is `/mb status` safe to run publicly?
+Yes. The output of `/mb status` completely scrubs sensitive credentials and never exposes bot tokens or webhook URLs.
 
-### Does MineBridge support advancement announcements?
-
-Yes. MineBridge includes advancement and challenge announcement settings, including category controls.
-
-### Can I use different Discord channels for different events?
-
-The configuration provides channel ID fields for several event groups. Leave an event-specific channel ID blank where the configuration says it will use the default Discord channel.
-
-### Can I customize announcement messages?
-
-Yes. The configuration supports customizable message formats and placeholders. Check the comments in `config.yml` for the placeholders available to each message.
-
-## Commands and Permissions
-
-### What is the main command?
-
-The plugin declares:
-
-`/minebridge`
-
-It also provides the alias:
-
-`/mb`
-
-### What permission does MineBridge use?
-
-The declared administrative permission is:
-
-`minebridge.admin`
-
-Its default permission level is operator.
-
-## Troubleshooting
-
-### Why is my Discord bot not connecting?
-
-Check the following:
-
-- Your bot token is correct.
-- The bot has been invited to your Discord server.
-- The configured channel ID is correct.
-- The bot has permission to access the channel.
-- Your server has a working internet connection.
-
-### Why are announcements not appearing?
-
-Check that the relevant feature is enabled and that the Discord bot has the required channel permissions.
-
-Also check your server console for errors.
-
-### Where can I report bugs?
-
-Open an issue on the [MineBridge GitHub Issues page](https://github.com/aridrochatterjee/Minebridge/issues).
-
-When reporting a bug, include:
-
-- MineBridge version
-- Minecraft server software and version
-- Java version
-- Relevant console errors
-- Steps to reproduce the issue
+---
 
 ## Security
 
-### Is it safe to share my bot token?
+### How can I keep my Discord bot token safe?
+- **Environment Variables**: MineBridge supports the `MINEBRIDGE_BOT_TOKEN` environment variable. When set, you can leave `discord.bot-token: ""` blank in `config.yml`.
+- **Git Guidance**: Never commit `config.yml` with real bot tokens or webhook URLs to public version control repositories.
+- **Revocation**: If a token or webhook URL is leaked, immediately regenerate or delete it from the Discord Developer Portal or Discord channel integration settings.
 
-No. Your Discord bot token is a secret credential.
+---
 
-Never share it publicly, upload it to GitHub, or include it in screenshots. If it becomes exposed, regenerate it through the Discord Developer Portal.
+## Related Documentation
+
+- [Introduction](Introduction)
+- [Installation Guide](Installation)
+- [Configuration Guide](Configuration)
+- [Features](Features)
+- [Compatibility](Compatibility)
+- [Commands & Permissions](Commands-and-Permissions)
+- [Troubleshooting](Troubleshooting)
+
+---
+
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

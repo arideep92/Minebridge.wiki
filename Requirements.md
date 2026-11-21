@@ -1,107 +1,84 @@
 # Requirements
 
-Before installing MineBridge, ensure your server environment meets the requirements outlined below.
+Before installing MineBridge, make sure your server environment meets the hardware, software, and network requirements detailed below.
 
 ---
 
-## 1. Minecraft Server Requirements
+## 1. Minecraft Server Environment
 
-- **Server Software**: A Bukkit-compatible Minecraft server. Paper or Purpur is recommended; Spigot is supported as an API-compatible target.
-- **API Version**: Spigot API `1.20.6-R0.1-SNAPSHOT` (`api-version: '1.20'`).
-- **Edition**: Minecraft: Java Edition.
-
----
-
-## 2. Java Runtime
-
-- **Java Version**: **Java 21 or newer** is required.
-- Ensure that Java 21 is installed and set as the default runtime for your server.
-
-Check your Java version by running:
-
-```bash
-java -version
-```
+- **Minecraft Edition**: Minecraft: Java Edition.
+- **Server Software**:
+  - **Paper 1.20+** (Recommended): Fully tested and verified on Paper 1.20.6. Includes native support for Paper's modern Adventure-based `AsyncChatEvent`.
+  - **Purpur 1.20+**: Fully tested and compatible.
+  - **Spigot 1.20+**: Supported as an API-compatible target (`Spigot API 1.20.6-R0.1-SNAPSHOT` / `api-version: '1.20'`). Uses `AsyncPlayerChatEvent`.
+- **Java Runtime**: **Java 21 or newer** is strictly required. Verify your Java version:
+  ```bash
+  java -version
+  ```
 
 ---
 
-## 3. Discord Requirements
+## 2. Discord Requirements
 
-MineBridge 1.3.0 supports two integration modes. Your Discord requirements depend on the mode you configure:
+Discord requirements depend on which integration mode you select:
 
-### For BOT Mode (Bidirectional Chat & Events)
+### BOT Mode (Bidirectional Sync & Rich Embeds)
+- **Discord Bot Application**: Created via the [Discord Developer Portal](https://discord.com/developers/applications).
+- **Bot Token**: Provided via `discord.bot-token` or the `MINEBRIDGE_BOT_TOKEN` environment variable.
+- **Privileged Gateway Intent**: **Message Content Intent** must be toggled **ON** in the Discord Developer Portal under the **Bot** tab. Without this, the bot cannot read messages in Discord to forward them to Minecraft.
+- **Discord Text Channel**: A 17–20 digit Snowflake channel ID (`discord.channel-id`).
+- **Channel Permissions**: The bot must have:
+  - View Channels
+  - Send Messages
+  - Embed Links
+  - Read Message History
 
-To use `BOT` mode, you need:
-
-1. **A Discord Account & Server**: Administrator access or permission to add bots.
-2. **A Discord Bot Application**: Created via the [Discord Developer Portal](https://discord.com/developers/applications).
-3. **A Valid Bot Token**: Configured via `discord.bot-token` or the `MINEBRIDGE_BOT_TOKEN` environment variable.
-4. **Privileged Gateway Intent**: **Message Content Intent** must be enabled under your application's **Bot** tab in the Discord Developer Portal.
-5. **A Discord Text Channel**: A 17–20 digit Snowflake channel ID (`discord.channel-id`).
-6. **Bot Permissions**: The bot must have the following permissions in the target channels:
-   - View Channels
-   - Send Messages
-   - Embed Links
-   - Read Message History
-
-### For WEBHOOK Mode (Outbound Relay Only)
-
-To use `WEBHOOK` mode, you need:
-
-1. **A Discord Account & Server**: Permission to manage webhooks in your target channel.
-2. **A Discord Webhook URL**: Created via channel **Settings** → **Integrations** → **Webhooks** → **New Webhook**.
-3. **Valid Webhook URL Format**: Must be an HTTPS URL starting with `https://discord.com/api/webhooks/` or `https://discordapp.com/api/webhooks/`.
-4. **No Bot Application Required**: Webhook mode does not require a Discord bot account, bot token, or gateway connection.
-
-> [!IMPORTANT]
-> WEBHOOK mode is strictly outbound (Minecraft → Discord). If your server requires Discord chat to be relayed into Minecraft, you must use **BOT Mode**.
+### WEBHOOK Mode (Outbound Relay Only)
+- **Discord Webhook URL**: Created in Discord under **Channel Settings** → **Integrations** → **Webhooks**.
+- **URL Format**: Must be a valid HTTPS Discord webhook URL starting with `https://discord.com/api/webhooks/` or `https://discordapp.com/api/webhooks/`.
+- **No Bot Application Required**: Webhook mode requires no Discord bot application, bot token, or privileged gateway intents.
+- **Outbound-Only**: Webhooks cannot receive incoming Discord chat.
 
 ---
 
-## 4. Permissions Plugin (Optional)
+## 3. Optional Compatibility Integrations (Soft Dependencies)
 
-- **LuckPerms**: LuckPerms 5.x is supported as an optional soft dependency.
-- **Not a Hard Dependency**: MineBridge runs normally without LuckPerms installed.
-- **Prefix Support**: When LuckPerms is installed, player prefixes can be displayed in chat and event templates using the `{prefix}` placeholder.
-- **Fallback**: If LuckPerms is absent, `{prefix}` resolves safely to an empty string (`""`).
+MineBridge is a **100% standalone plugin**. None of the following plugins are mandatory. When installed, MineBridge activates fail-safe reflection adapters:
 
----
+| Plugin | Supported Version | Purpose in MineBridge |
+|---|---|---|
+| **LuckPerms** | 5.x | Context-aware player prefixes (`{prefix}`) and suffixes (`{suffix}`) with non-blocking cached lookups. |
+| **Vault** | 1.7+ | Fallback Chat and Permission provider resolution when LuckPerms is absent. |
+| **EssentialsX** | 2.x | Player nickname resolution via `{nickname}` and `{display_name}` with color code/tilde cleaning. |
+| **Multiverse-Core** | 4.x | World alias resolution (`{world_alias}`) and cross-world chat scoping. |
+| **PlaceholderAPI** | 2.x | Expansion of arbitrary `%...%` placeholders in administrator-configured templates. |
 
-## 5. Network Requirements
-
-- **Outbound Internet Access**:
-  - **Discord**: The Minecraft server must be able to make outbound HTTPS connections (port 443) to `discord.com` and `discordapp.com` for chat relay, webhooks, and gateway connections.
-  - **Modrinth (Update Checker)**: If the update checker is enabled (`update-checker.enabled: true`), the server needs outbound HTTPS access to `api.modrinth.com` to check for newer releases.
-- **Core Functionality Independence**: The plugin's core functionality (chat synchronization, webhook relay, death messages, achievements, and event embeds) does not depend on the update checker. If `api.modrinth.com` is unreachable or blocked by firewall rules, an error is logged to console and MineBridge continues to operate normally.
-- **Firewall Rules**: Ensure firewalls or hosting network restrictions do not block outbound HTTPS traffic to required services.
+> [!NOTE]
+> All optional hooks use isolated error handling (`HookUtil`). If any third-party plugin encounters an error or is uninstalled, MineBridge continues operating normally without crashing.
 
 ---
 
-## 6. Security Guidance
+## 4. Network Requirements
 
-- **Bot Tokens**: Never publish, share, or commit Discord bot tokens to public repositories. Prefer using the `MINEBRIDGE_BOT_TOKEN` environment variable in production.
-- **Webhook URLs**: Discord webhook URLs contain embedded credentials (`https://discord.com/api/webhooks/<id>/<token>`). Treat webhook URLs with the same secrecy as bot tokens; anyone with the URL can post messages to your channel.
-- **Automatic Masking**: MineBridge automatically scrubs bot tokens and webhook URLs from server logs, console warnings, and `/minebridge status` outputs.
-
----
-
-## 7. Recommended Setup
-
-For the best experience, we recommend:
-
-- Paper 1.20.6 running on Java 21
-- A dedicated Discord channel for Minecraft chat
-- For BOT mode: `MINEBRIDGE_BOT_TOKEN` configured as an environment variable
-- Stable outbound internet connectivity
+- **Outbound HTTPS (Port 443)**:
+  - **Discord**: Outbound HTTPS connectivity to `discord.com` and `discordapp.com` is required for gateway connections, message sending, and webhooks.
+  - **Modrinth (Update Checker)**: Outbound HTTPS connectivity to `api.modrinth.com` is required if `update-checker.enabled: true`.
+- **Core Functionality Independence**: Core Minecraft operations, local commands, and event formatting never depend on external network connectivity. If Discord or Modrinth endpoints are unreachable, an error is logged and the server remains completely stable.
+- **Firewall Configuration**: Ensure hosting firewalls allow outbound HTTPS connections over TCP port 443.
 
 ---
 
-## Useful Links
+## 5. Security Best Practices
+
+- **Bot Tokens**: Never share or commit your bot token to public version control. In production environments, use the `MINEBRIDGE_BOT_TOKEN` environment variable.
+- **Webhook URLs**: Discord webhook URLs contain embedded authentication tokens. Treat them with the same secrecy as bot tokens.
+- **Secret Scrubbing**: MineBridge automatically scrubs bot tokens and webhook URLs in console logs, error diagnostics, and `/minebridge status` outputs.
+
+---
+
+## Related Guides
 
 - [Installation Guide](Installation)
 - [Configuration Guide](Configuration)
-- [Features](Features)
 - [Compatibility](Compatibility)
 - [Commands & Permissions](Commands-and-Permissions)
-- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
-- [Modrinth](https://modrinth.com/plugin/minebridge)

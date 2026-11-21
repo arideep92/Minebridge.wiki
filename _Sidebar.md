@@ -1,27 +1,27 @@
 ## MineBridge Wiki
 
 **Getting Started**
-- [[Home]]
-- [[Introduction]]
-- [[Installation]]
-- [[Requirements]]
+- [Home](Home)
+- [Introduction](Introduction)
+- [Installation](Installation)
+- [Requirements](Requirements)
 
 **Documentation**
-- [[Configuration]]
-- [[Features]]
-- [[Commands and Permissions]]
-- [[Compatibility]]
+- [Configuration](Configuration)
+- [Features](Features)
+- [Commands & Permissions](Commands-and-Permissions)
+- [Compatibility](Compatibility)
 
 **Support**
-- [[Troubleshooting]]
-- [[FAQ]]
+- [Troubleshooting](Troubleshooting)
+- [Frequently Asked Questions](FAQ)
 
 **Developers**
-- [[Developer Guide]]
-- [[Building from Source]]
-- [[Contributing]]
+- [Developer Guide](Developer-Guide)
+- [Building from Source](Building-from-Source)
+- [Contributing](Contributing)
 
 ---
 
-[[GitHub Repository](https://github.com/aridrochatterjee/Minebridge)](https://github.com/aridrochatterjee/Minebridge)  
-[[Modrinth Page](https://modrinth.com/plugin/minebridge)](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/aridrochatterjee/Minebridge)  
+[Modrinth Page](https://modrinth.com/plugin/minebridge)

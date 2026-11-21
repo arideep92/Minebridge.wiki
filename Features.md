@@ -1,268 +1,205 @@
 # MineBridge Features
 
-MineBridge provides a comprehensive collection of Minecraft-to-Discord integration features designed to keep your Minecraft community connected, informed, and engaged.
+MineBridge provides a comprehensive suite of Minecraft-to-Discord integration features designed to keep your community connected, informed, and secure.
 
-This page covers the features available in **MineBridge v1.3.0** and explains how they work.
+This page documents all features and architectural subsystems available in **MineBridge v1.3.1**.
 
 ---
 
 ## 1. Dual Integration Modes
 
-MineBridge supports two distinct, mutually exclusive integration architectures: **BOT Mode** and **WEBHOOK Mode**.
+MineBridge supports two mutually exclusive, production-grade integration architectures: **BOT Mode** and **WEBHOOK Mode**.
 
 ### 1.1 BOT Mode (Bidirectional Sync)
 
 In `BOT` mode, MineBridge connects to Discord's Gateway API using JDA 5.
 
-- **Bidirectional chat relay**: Players in Minecraft can chat with members in Discord and vice versa.
-- **Event embeds**: Rich Discord embeds for player joins/leaves, first joins, deaths, and advancements.
-- **Dedicated channels**: Individual event types can route to separate Discord text channels via channel IDs.
-- **Requirements**: Requires a Discord bot application, a bot token (`discord.bot-token` or `MINEBRIDGE_BOT_TOKEN`), **Message Content Intent** enabled in the Discord Developer Portal, and channel permissions (**View Channel**, **Send Messages**, **Embed Links**).
+- **Bidirectional chat synchronization**: Real-time two-way communication between Minecraft server chat and Discord text channels.
+- **Rich event embeds**: Formatted Discord embeds for player joins/leaves, first-time joins, deaths, and advancements.
+- **Dedicated event routing**: Route player events, deaths, and advancements to independent Discord text channels.
+- **Requirements**: Requires a Discord bot application, a valid bot token (`discord.bot-token` or `MINEBRIDGE_BOT_TOKEN`), **Message Content Intent** enabled in the Discord Developer Portal, and channel permissions (`View Channel`, `Send Messages`, `Embed Links`, `Read Message History`).
 
 ### 1.2 WEBHOOK Mode (Lightweight Outbound Relay)
 
-In `WEBHOOK` mode, MineBridge delivers chat and event notifications using Discord Webhooks over asynchronous HTTP requests (OkHttp).
+In `WEBHOOK` mode, MineBridge delivers chat and event notifications using asynchronous HTTP webhooks via OkHttp.
 
-- **Outbound-only**: Relays Minecraft chat, joins/leaves, deaths, and advancements into Discord. Does not require a bot account, bot token, or gateway connection.
-- **No bot setup required**: Administrators simply generate a webhook URL in their Discord channel settings.
-- **Customizable appearance**: Messages can display player usernames and player skin head avatars via `{player}` placeholders.
-- **Non-receptive**: Discord messages cannot be relayed back into Minecraft in webhook mode. If two-way synchronization is needed, use `BOT` mode.
+- **Outbound-only**: Relays Minecraft chat, joins/leaves, deaths, and advancements into Discord.
+- **No bot application required**: Administrators simply generate a Discord webhook URL in their channel settings.
+- **Zero gateway overhead**: Operates without persistent WebSocket gateway threads or privileged Discord intents.
+- **Customizable identity**: Dynamically formats the webhook username and avatar URL per message using `{player}`, `{prefix}`, and `{server}` placeholders (e.g. displaying player heads).
+- **Non-receptive**: Discord messages cannot be received into Minecraft in webhook mode. If bidirectional communication is required, use `BOT` mode.
 
 ```yaml
 discord:
   mode: WEBHOOK
   webhook:
     url: "https://discord.com/api/webhooks/123456789012345678/abcdefg_hijk..."
-    username: "{player}"
+    username: "{prefix}{player}"
     avatar-url: "https://mc-heads.net/avatar/{player}/100"
 ```
 
 ---
 
-## 2. Chat Relay
+## 2. Fail-Safe Startup & Resilient Lifecycle
 
-Chat Relay connects in-game Minecraft chat with your Discord community.
+MineBridge is engineered with a decoupled startup architecture ensuring server stability under all configuration states:
 
-- **Minecraft to Discord**: In-game player chat is formatted and forwarded to Discord in both `BOT` and `WEBHOOK` modes.
-- **Discord to Minecraft**: Discord chat messages are forwarded into Minecraft server chat (`BOT` mode only).
-- **Template customization**: Message formatting is fully customizable using `{player}`, `{message}`, `{timestamp}`, `{server}`, and `{prefix}` placeholders.
-- **Markdown sanitization**: MineBridge automatically escapes mass mentions (`@everyone`, `@here`) and user formatting to prevent chat exploits.
-
-**Configuration:**
-
-```yaml
-features:
-  chat-relay: true
-
-messages:
-  minecraft-to-discord: "{prefix}**{player}**: {message}"
-  discord-to-minecraft: "&9[Discord] &f{player}: {message}"
+```
+Server Starts
+     │
+     ▼
+Save Default config.yml (if missing)
+     │
+     ▼
+Register Commands (/mb) & Minecraft Event Handlers
+     │
+     ▼
+Validate Candidate Configuration
+     ├── Valid Credentials ───► Start Discord Gateway / Webhook Worker ───► CONNECTED / READY
+     └── Missing Credentials ─► Log Actionable Warning ──────────────────► INVALID_CONFIGURATION
+                                      │
+                                      ▼
+                        Plugin Remains 100% Active!
+                        Minecraft features stay functional
+                        Admins configure config.yml & run /mb reload
 ```
 
----
-
-## 3. Webhook Delivery & Rate Limiting
-
-In `WEBHOOK` mode, MineBridge features a resilient delivery pipeline designed for high-traffic servers:
-
-- **Asynchronous HTTP dispatch**: Webhook requests run on a dedicated daemon worker thread (`MineBridge-WebhookWorker`) without impacting the Minecraft main thread.
-- **Bounded FIFO queue**: Messages are queued in a bounded FIFO buffer (capacity 100) to protect server memory during traffic bursts or network latency.
-- **Discord HTTP 429 rate limit backoff**: When Discord signals a rate limit, MineBridge inspects the HTTP `Retry-After` header and JSON `retry_after` payload, suspends outgoing dispatch until the deadline expires, and retries queued messages (up to 3 attempts).
-- **Dropped message accounting**: Overflowed or rejected messages are tracked with an atomic counter and reported in `/minebridge status`.
-- **Secret masking**: Webhook URLs contain sensitive tokens. MineBridge automatically sanitizes them in logs, console warnings, and status outputs (`https://discord.com/api/webhooks/<id>/********`).
+- **Automatic Configuration Generation**: Automatically generates a well-commented `config.yml` on first boot if missing.
+- **Never Disables on Missing Credentials**: In v1.3.1, missing or empty Discord credentials will **never** disable the plugin or crash the server. Minecraft-side event handling, commands (`/mb`), and third-party hooks initialize immediately while reporting `INVALID_CONFIGURATION`.
+- **Live Recovery via `/mb reload`**: Administrators can enter credentials post-startup and execute `/minebridge reload` (or `/mb reload`). MineBridge validates the candidate configuration, initializes the Discord gateway or webhook worker, and transitions live to active status without restarting the server.
+- **Leak-Free Mode Switching**: Switching between `BOT` and `WEBHOOK` modes via `/mb reload` terminates previous background executors and gateway sessions cleanly without leaking duplicate threads or Bukkit event listeners.
 
 ---
 
-## 4. Optional LuckPerms Integration
+## 3. Strict Global Chat Synchronization & Privacy Protection
 
-MineBridge includes a built-in soft dependency on [LuckPerms](https://luckperms.net/) (v5.x):
+MineBridge enforces strict global-chat-only relay to ensure that private player communications never leak into Discord.
 
-- **Player prefix placeholder (`{prefix}`)**: Include player group prefixes in chat templates, join/leave messages, death announcements, and webhook usernames.
-- **Strictly non-blocking**: Prefixes are read directly from LuckPerms' cached in-memory metadata (`user.getCachedData().getMetaData().getPrefix()`). MineBridge never performs blocking database or network lookups on the server thread.
-- **Zero hard dependency**: MineBridge operates fully without LuckPerms installed. If LuckPerms is absent, disabled, or if a player has no assigned prefix, `{prefix}` gracefully resolves to an empty string (`""`).
+### Multi-Stage Classification Pipeline (`ChatClassifier`)
 
-**Example template:**
+Incoming chat events pass through a multi-stage classification pipeline that **fails closed** on any ambiguity:
+
+1. **Private Commands**: Excludes commands such as `/msg`, `/tell`, `/whisper`, `/w`, `/r`, `/reply`, `/pm`, `/dm`, `/t`, `/emsg`, etc.
+2. **Channel Shortcuts**: Excludes message prefixes targeting specific channels (`@p`, `@f`, `@t`, `@g`, `@s`, `@a`, `!`, `#`).
+3. **Channel Tags**: Excludes messages or event formats containing bracketed channel tags (e.g. `[Party]`, `[Faction]`, `[Team]`, `[Guild]`, `[Staff]`, `[StaffChat]`, `[AdminChat]`, `[Local]`, `[Town]`, `[Nation]`, `[Clan]`, `[Alliance]`).
+4. **Sender Metadata**: Checks player metadata keys (`channel`, `active_channel`, `chat_channel`, `chat_mode`, `towny_chat_channel`, `current_channel`) to reject senders in active private or restricted channels.
+5. **Audience & Recipient Verification**: Genuine public global chat must be delivered to all online players. MineBridge compares the event's recipient list against all connected players (`recipients.containsAll(onlinePlayers)`). If a message targets only a subset of online players, it is classified as private/restricted and rejected.
+6. **Cancelled Events**: Registered at `EventPriority.MONITOR` with `ignoreCancelled = true`, ensuring cancelled chat events are never forwarded.
+7. **System & NPC Messages**: Rejects Citizens NPCs (`NPC` metadata), offline/null senders, command blocks, and server console dispatches.
+
+---
+
+## 4. Cross-World Chat Scoping
+
+Multi-world servers can customize chat relay scope using the `chat.cross-world` configuration:
 
 ```yaml
-messages:
-  minecraft-to-discord: "{prefix}**{player}**: {message}"
+chat:
+  cross-world:
+    mode: GLOBAL # GLOBAL, PER_WORLD, or FILTERED
+    enabled-worlds:
+      - "world"
+      - "world_nether"
+      - "world_the_end"
 ```
+
+| Mode | Behavior | Audience Validation |
+|---|---|---|
+| `GLOBAL` (Default) | Relays chat only if it is public across the **entire server**. | Requires recipients to include all online players across all worlds (`recipients.containsAll(onlinePlayers)`). If chat is restricted to one world, it is filtered out as local chat. |
+| `PER_WORLD` | Relays chat if it is public to **all players in the sender's current world**. | Verifies recipients include all online players in the sender's world (`recipients.containsAll(worldPlayers)`). Still excludes private/subset channels within that world. |
+| `FILTERED` | Relays chat only if the sender is located in a world listed under `enabled-worlds`. | Checks `enabledWorlds.contains(world.getName())`, then verifies public audience. Messages from unlisted worlds (staff realms, builder worlds, minigames) are rejected. |
 
 ---
 
-## 5. Player Join & Leave Notifications
+## 5. Modern Paper Chat & Sliding-Window Deduplication
 
-Keep your Discord community updated as players enter and leave the server:
-
-- **Join notifications**: Announces when a player connects.
-- **Leave notifications**: Announces when a player disconnects.
-- **First join welcome**: Special notification when a player joins the server for the first time.
-- **Discord embeds**: Formatted with distinct accent colors (Join: green, Leave: gray, First Join: purple) and player status fields.
-- **Placeholders**: Supports `{player}`, `{timestamp}`, `{server}`, and `{prefix}`.
-
-**Configuration:**
-
-```yaml
-features:
-  join-leave-notifications: true
-
-discord-events:
-  enabled: true
-  embeds:
-    enabled: true
-  player-events:
-    enabled: true
-    join: true
-    leave: true
-    first-join: true
-```
+- **Paper Adventure Chat (`PaperChatBridge`)**: On Paper servers, MineBridge dynamically binds to modern `io.papermc.paper.event.player.AsyncChatEvent` using reflection, evaluating audience viewers and extracting plain text from Adventure components. It maintains complete binary compatibility with Spigot servers (falling back to `AsyncPlayerChatEvent`).
+- **Chat Deduplication (`ChatDeduplicator`)**: To prevent duplicate message dispatch across Paper's dual modern/legacy event pipelines or during rapid reload cycles, MineBridge tracks messages within a **sliding 2-second window** keyed by `(PlayerUUID, MessageContent)`. Duplicate transmissions are automatically suppressed.
 
 ---
 
-## 6. Death Notifications
+## 6. Five Optional Plugin Compatibility Integrations
 
-MineBridge detects player deaths and broadcasts detailed announcements to Minecraft and Discord:
+MineBridge carries **zero mandatory dependencies**. When popular third-party plugins are detected, modular runtime adapters are activated with deterministic precedence:
 
-- **Category-specific classification**: Deaths are classified into distinct categories (player kill, mob kill, fall, lava, fire, drowning, void, explosion, environmental, other).
-- **Customizable messages**: Each category supports tailored text templates with `{victim}`, `{killer}`, `{cause}`, `{category}`, `{server}`, and `{prefix}`.
-- **Discord death embeds**: Outbound embeds include custom title, description, and color accent (`#D32F2F`), with structured fields for victim, killer, and cause.
-- **Suppression of duplicates**: Vanilla death messages are replaced to avoid duplicate chat lines.
+### 6.1 LuckPerms (Native Prefix & Suffix Support)
+- **Features**: Resolves effective player prefixes (`{prefix}`) and suffixes (`{suffix}`) via LuckPerms' native API.
+- **Context-Aware**: Evaluates per-world, per-server, and custom permissions contexts via `ContextManager.getQueryOptions(Player)`.
+- **Formatting Sanitization**: Automatically strips section sign (`§`) and ampersand (`&`) color codes before Discord Markdown escaping, preventing raw formatting codes from appearing in Discord.
+- **Clean Message Spacing**: Formatted with intelligent whitespace handling: if a prefix is present, a trailing space is added cleanly; if absent, no leading or extra whitespace is inserted.
+- **Precedence**: When both LuckPerms and Vault are installed, LuckPerms takes precedence to prevent duplicate prefixes.
 
-**Configuration:**
+### 6.2 Vault (Chat & Permission Compatibility Fallback)
+- **Features**: Compatibility layer for alternative permissions and chat managers (e.g. PermissionsEx, UltraPermissions, GroupManager).
+- **Independent Provider Resolution**: Resolves `net.milkbowl.vault.chat.Chat` and `net.milkbowl.vault.permission.Permission` providers independently via Bukkit `ServicesManager`.
+- **Graceful Fallback**: If LuckPerms is absent, Vault provides player prefixes and suffixes.
 
-```yaml
-death-messages:
-  enabled: true
-  minecraft:
-    enabled: true
-    broadcast: true
-  discord:
-    enabled: true
-    embed: true
-    color: "#D32F2F"
-```
+### 6.3 EssentialsX (Nickname Support)
+- **Features**: Resolves player nicknames via `{nickname}` and `{display_name}`.
+- **Formatting**: Automatically strips EssentialsX nickname prefix tildes (`~`) and color codes. Falls back to Bukkit display name and real username.
+- **Identity Integrity**: `{player}` **always** returns the genuine Minecraft account username (`player.getName()`). Nicknames are never used as player identifiers for moderation or logging, preventing identity spoofing.
+- **Privacy Protection**: EssentialsX private messaging (`/msg`, `/tell`, `/w`, `/r`), muted players, and commands are strictly kept out of Discord.
 
----
+### 6.4 Multiverse-Core (Multi-World Chat & Scoping)
+- **Features**: Resolves world identifiers (`{world}`) and custom world aliases (`{world_alias}`).
+- **Fallback**: If Multiverse-Core is absent or an alias is unconfigured, `{world_alias}` falls back to the Bukkit world name (`world.getName()`).
 
-## 7. Advancements & Challenges
-
-Celebrate player accomplishments by relaying advancement and challenge progress to Discord:
-
-- **Advancement announcements**: Relays standard story, nether, end, adventure, and husbandry advancements.
-- **Challenge completion**: Distinguishes major challenge completions with custom titles and gold accent formatting (`#F9A825`).
-- **Category filtering**: Enable or disable specific advancement categories independently.
-- **Discord embeds**: Displays player name, advancement title, category, and challenge type.
-- **Placeholders**: Supports `{player}`, `{title}`, `{description}`, `{category}`, `{challenge}`, `{server}`, and `{prefix}`.
-
-**Configuration:**
-
-```yaml
-achievements:
-  enabled: true
-  minecraft:
-    enabled: true
-  discord:
-    enabled: true
-  challenges:
-    enabled: true
-```
+### 6.5 PlaceholderAPI (Template Placeholders)
+- **Features**: Expands arbitrary `%...%` placeholders in administrator-configured templates (`messages.minecraft-to-discord`, `discord.webhook.username`, `discord.webhook.avatar-url`).
+- **Security & Injection Prevention**: PlaceholderAPI is **strictly** evaluated on trusted administrator templates *prior* to message insertion. Player chat messages (`{message}`) are **never** evaluated by PlaceholderAPI, preventing malicious players from executing placeholder injection attacks (e.g. `%vault_eco_balance%`, `%server_ram%`).
+- **Fast-Path Performance**: Quickly skips processing when templates do not contain the `%` character.
 
 ---
 
-## 8. Discord Embeds & Footer Customization
+## 7. Webhook Delivery Pipeline & Rate Limiting
+
+In `WEBHOOK` mode, MineBridge operates a dedicated delivery pipeline:
+
+- **Asynchronous Worker Thread**: Webhook dispatches run on a dedicated daemon thread (`MineBridge-WebhookWorker`) without impacting main-thread server ticks.
+- **Bounded FIFO Queue**: Messages are buffered in a queue of 100 messages, protecting server memory during network latency or Discord API slowdowns.
+- **Discord HTTP 429 Rate-Limit Backoff**: Automatically parses Discord's `Retry-After` HTTP header and JSON `retry_after` payload, pausing the worker until the cooldown expires and retrying up to 3 times before dropping.
+- **Dropped Message Tracking**: Tracks rejected or overflowed messages via an atomic counter reported in `/mb status`.
+- **Secret Masking**: Webhook URLs contain sensitive tokens. MineBridge automatically masks them in logs and status commands (`https://discord.com/api/webhooks/<id>/********`).
+
+---
+
+## 8. Modrinth Update Checker
+
+- **Automated Verification**: Asynchronously queries the public Modrinth API (`api.modrinth.com`) once during startup for newer stable, listed MineBridge releases using semantic version comparison.
+- **Console Diagnostics**: Logs checking progress, up-to-date status, release alerts with download links, or non-fatal failure diagnostics.
+- **In-Game Administrator Alerts**: Online players with `minebridge.admin` receive in-game update notices upon startup or when joining later.
+- **Ordinary Player Exclusion**: Players without administrative permissions never receive update notices.
+- **No Periodic Polling**: Executes strictly once on startup; no background polling.
+
+---
+
+## 9. Event Announcements & Discord Embeds
 
 MineBridge provides structured embeds for all supported server events across both `BOT` and `WEBHOOK` modes:
 
-- **Custom footer text**: Set custom footer text using `discord.embed.footer.text`, supporting the `{server}` placeholder.
-- **Custom footer icon**: Provide an optional HTTP(S) image URL (`discord.embed.footer.icon-url`) to display your server icon alongside the footer.
-- **Event-specific accent colors**: Join (`#43A047`), Leave (`#757575`), First Join (`#8E44AD`), Advancement (`#2196F3`), Challenge (`#F9A825`), and Death (`#D32F2F`).
-- **Mention protection**: Outbound embeds disable parsed mentions to prevent unwanted user tagging.
-
-**Configuration:**
-
-```yaml
-discord:
-  embed:
-    footer:
-      text: "{server} Events"
-      icon-url: "https://example.com/icon.png"
-
-server:
-  name: "Survival SMP"
-```
+- **Player Connection Events**: Join, leave, and first-join embeds with player heads and online counts.
+- **Categorized Death Messages**: Classifies deaths into 10 categories (player kill, mob kill, fall, lava, fire, drowning, void, explosion, environmental, other) with custom in-game broadcasts and Discord embeds (`#D32F2F`).
+- **Advancement & Challenge Announcements**: Relays story advancements (`#2196F3`) and challenge completions (`#F9A825`).
+- **Footer Customization**: Global embed footer text (`discord.embed.footer.text`) and icon URL (`discord.embed.footer.icon-url`) supporting the `{server}` placeholder.
+- **Mention Protection**: Embeds disable parsed mentions to prevent unwanted user tagging.
 
 ---
 
-## 9. Server Status & Online Player Commands
+## 10. Built-In Commands & Diagnostics
 
-MineBridge includes built-in commands for checking player counts and server activity:
+Accessible via `/minebridge` or the `/mb` shortcut:
 
-- **/minebridge server**: Displays the current online player count and maximum player capacity.
-- **/minebridge players**: Displays a formatted list of currently connected players.
-- **Placeholders**: `{online}`, `{max}`, `{server}`, and `{players}`.
-
-**Configuration:**
-
-```yaml
-features:
-  server-status: true
-  player-list: true
-
-messages:
-  server-status: "&7Server &8| &a{online}&7/&f{max} players online"
-  player-list: "&7Online players (&f{online}&7/&f{max}&7): {players}"
-```
+- **/mb help**: Displays context-sensitive help based on permissions and enabled features.
+- **/mb status**: Shows active integration mode (`BOT` vs `WEBHOOK`), connection health, queue metrics, dropped messages, uptime, and hook statuses.
+- **/mb server**: Displays current online player count and capacity.
+- **/mb players**: Displays a formatted list of connected players.
+- **/mb reload**: Pre-validates and reloads `config.yml`, updating active integration services live without server restarts.
 
 ---
 
-## 10. Lifecycle Management & In-Place Reload
+## Related Documentation
 
-MineBridge includes a centralized lifecycle manager (`LifecycleManager`) for operational reliability:
-
-- **In-place reload (`/minebridge reload`)**: Revalidates and applies configuration changes dynamically without unregistering Bukkit event listeners or causing event leaks.
-- **Mode switching**: Seamlessly transition between `BOT` and `WEBHOOK` modes at runtime. Switching stops the previous integration and initializes the new service.
-- **Mode-aware status reporting (`/minebridge status`)**: Inspect active integration health, destination validity, queue metrics, dropped counts, and LuckPerms status at a glance.
-
----
-
-## 11. Modrinth Update Checker
-
-MineBridge features an automated release checker powered by the public Modrinth API:
-
-- **Stable release verification**: Checks Modrinth (`api.modrinth.com`) once during plugin startup for newer stable, listed MineBridge releases using semantic version comparison. Unlisted, draft, or pre-release versions are ignored.
-- **Console logging**: Outputs clear diagnostic logging to the server console during initialization:
-  - Checking progress when an update check begins (`Checking for updates on Modrinth...`).
-  - Up-to-date confirmation when running the latest version (`MineBridge is up to date (vX.Y.Z).`).
-  - Update-available notifications with release version and Modrinth download link when a newer release is published.
-  - Failure diagnostics if the Modrinth API is unreachable, timed out, or returns an error. An update-check failure never halts or delays plugin startup.
-- **Administrator notifications**: When a newer release is detected, online players with the `minebridge.admin` permission receive in-game notification messages with the latest version and download URL. Administrators who join later will also receive the notification upon connecting.
-- **Ordinary player exclusion**: Regular players without the `minebridge.admin` permission strictly never receive update notifications.
-- **No periodic update checks**: Checks are executed strictly once on startup; MineBridge does not run periodic background checks.
-
-**Configuration:**
-
-```yaml
-update-checker:
-  enabled: true
-```
-
----
-
-## Need Help?
-
-For configuration instructions, installation guides, and troubleshooting:
-
-- [Installation Guide](Installation)
 - [Configuration Guide](Configuration)
 - [Commands & Permissions](Commands-and-Permissions)
 - [Compatibility](Compatibility)
 - [Troubleshooting](Troubleshooting)
-
-**Project Links:**
-
-- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
-- [Modrinth](https://modrinth.com/plugin/minebridge)
-
----
-
-*MineBridge — Connecting Minecraft communities with Discord.*
