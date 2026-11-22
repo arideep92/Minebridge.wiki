@@ -1,7 +1,6 @@
 # Commands & Permissions
 
-MineBridge provides an administrative command interface for managing its Minecraft and Discord integration.
-All commands can be accessed through `/minebridge` or its shorter alias `/mb`.
+MineBridge provides an administrative and player command interface under `/minebridge` and its shorter alias `/mb`.
 
 ---
 
@@ -30,7 +29,7 @@ All commands can be accessed through `/minebridge` or its shorter alias `/mb`.
 | Alias | `/mb` |
 | Administrative permission | `minebridge.admin` |
 | Default access | OP |
-| Version documented | 1.3.1 |
+| Version documented | 1.4.0 |
 
 ---
 
@@ -40,11 +39,11 @@ MineBridge declares the following subcommands:
 
 | Command | Permission | Description |
 |---|---|---|
-| `/minebridge help` | None | Displays available commands based on user permissions |
-| `/minebridge status` | None | Shows mode-aware integration health, queue metrics, and uptime |
-| `/minebridge server` | None | Displays online player count and server capacity (toggleable) |
-| `/minebridge players` | None | Displays list of online player names (toggleable) |
-| `/minebridge reload` | `minebridge.admin` (OP) | Validates and reloads configuration, recovering or transitioning services |
+| `/minebridge help` | None | Displays available commands tailored to user permissions and enabled features |
+| `/minebridge status` | None | Shows mode-aware integration health, gateway/webhook states, queue metrics, and uptime |
+| `/minebridge server` | None | Displays online player count and server capacity (controlled by `features.server-status`) |
+| `/minebridge players` | None | Displays list of online player names (controlled by `features.player-list`) |
+| `/minebridge reload` | `minebridge.admin` (OP) | Validates modular configuration, smoothly transitions services, and commits changes live |
 
 ### Command Syntax
 
@@ -58,7 +57,7 @@ MineBridge declares the following subcommands:
 
 ### 3.1 /minebridge help
 
-Displays the command usage menu listing all available subcommands. The displayed list adapts dynamically: if the sender lacks `minebridge.admin` or if `server` / `players` subcommands are toggled off in `config.yml`, those commands are hidden from the menu.
+Displays the command usage menu listing available subcommands. The displayed list adapts dynamically: if the sender lacks `minebridge.admin` or if `server` / `players` subcommands are toggled off in `config.yml`, those commands are hidden from the menu.
 
 ```text
 /minebridge help
@@ -74,7 +73,7 @@ Displays real-time, mode-aware diagnostics for the active MineBridge integration
 /minebridge status
 ```
 
-The output adapts dynamically based on whether MineBridge is running in **BOT** or **WEBHOOK** mode.
+The output adapts dynamically based on whether MineBridge is running in **BOT**, **WEBHOOK**, or **HYBRID** mode.
 
 #### BOT Mode Status Output
 
@@ -94,12 +93,12 @@ Join/leave notifications: Enabled
 ```
 
 - **Discord**: Connection state of the JDA gateway:
-  - `CONNECTED` (green): Bot is logged in and gateway connection is healthy.
+  - `CONNECTED` (green): Bot is logged in and gateway connection is active.
   - `CONNECTING`: Bot is negotiating connection with Discord gateway.
   - `INVALID_CONFIGURATION`: Missing or placeholder bot token. The plugin remains active to allow `/mb reload`.
   - `NOT_STARTED`: Bot service has not been initialized.
   - `STOPPED`: Bot service was gracefully stopped.
-  - `FAILED`: Bot connection encountered an unrecoverable gateway error.
+  - `FAILED`: Bot connection encountered an unrecoverable gateway error (e.g. invalid token, missing Message Content intent).
 - **Configured channel**: Reports `Available` if the primary Discord text channel (`discord.channel-id`) is accessible and writable, or `Unavailable` if missing or permissions are insufficient.
 
 #### WEBHOOK Mode Status Output
@@ -120,17 +119,41 @@ Join/leave notifications: Enabled
 ```
 
 - **Webhook status**: Current state of the webhook service:
-  - `READY` (green): Webhook worker thread is running and ready to dispatch payloads.
-  - `INVALID_CONFIGURATION`: Missing or placeholder webhook URL. The plugin remains active to allow `/mb reload`.
+  - `READY` (green): Webhook background worker is running and ready to dispatch payloads.
+  - `INVALID_CONFIGURATION`: Missing or empty webhook URL.
   - `INVALID_WEBHOOK`: Webhook URL is malformed or not an HTTPS Discord endpoint.
   - `NOT_STARTED`: Webhook worker has not started.
   - `STOPPED`: Webhook worker was stopped.
 - **Webhook destination**: Reports `Valid` if the webhook URL has a valid HTTPS Discord format, or `Invalid / Unconfigured` if missing or malformed.
 
+#### HYBRID Mode Status Output
+
+When `discord.mode` is set to `HYBRID`, `/minebridge status` reports dual-state diagnostics for both the Discord Bot gateway and the Webhook worker:
+
+```text
+MineBridge Status:
+Mode: HYBRID
+Discord bot: CONNECTED
+Configured channel: Available
+Webhook status: READY
+Webhook destination: Valid
+Outgoing queue: 0/100
+Outgoing dropped: 0
+LuckPerms: Available
+Plugin uptime: 2h 15m 30s
+Chat relay: Enabled
+Join/leave notifications: Enabled
+```
+
+- **Discord bot**: Connection state of the inbound JDA gateway (`CONNECTED`, `CONNECTING`, `INVALID_CONFIGURATION`, etc.).
+- **Configured channel**: Reports whether the inbound Discord text channel is accessible (`Available` or `Unavailable`).
+- **Webhook status**: State of the outbound webhook worker (`READY`, `INVALID_CONFIGURATION`, `INVALID_WEBHOOK`, or `STOPPED`).
+- **Webhook destination**: Format validity of outbound webhook endpoint (`Valid` or `Invalid / Unconfigured`).
+
 #### Shared Status Metrics
 
 - **Outgoing queue**: Current buffer fill level and queue capacity (`<size>/100`).
-- **Outgoing dropped**: Total count of messages dropped due to queue overflow, service shutdown, or invalid destination.
+- **Outgoing dropped**: Total count of messages dropped due to queue overflow, shutdown, or rate-limiting.
 - **LuckPerms**: Reports `Available` if LuckPerms is installed and accessible, or `Unavailable` if absent. (Other integrations like Vault, EssentialsX, Multiverse-Core, and PlaceholderAPI are initialized at startup and reported in the console).
 - **Plugin uptime**: Formatted time elapsed since MineBridge initialized (`Xd Xh Xm Xs`).
 - **Chat relay**: Status of in-game chat synchronization (`Enabled` or `Disabled`).
@@ -143,7 +166,7 @@ Join/leave notifications: Enabled
 
 ### 3.3 /minebridge server
 
-Displays current online player counts and maximum server capacity formatted according to `messages.server-status`.
+Displays current online player counts and maximum server capacity formatted according to `player.server-status` in `messages.yml`.
 
 ```text
 /minebridge server
@@ -155,7 +178,7 @@ Can be toggled via `features.server-status` in `config.yml`. If disabled, non-ad
 
 ### 3.4 /minebridge players
 
-Displays the list of currently connected players formatted according to `messages.player-list`.
+Displays the list of currently connected players formatted according to `player.player-list` in `messages.yml`.
 
 ```text
 /minebridge players
@@ -167,7 +190,7 @@ Can be toggled via `features.player-list` in `config.yml`. If disabled, non-admi
 
 ### 3.5 /minebridge reload
 
-Validates and reloads `config.yml`, updating active integration services in-place without restarting the Minecraft server. Requires the `minebridge.admin` permission (OP by default).
+Validates modular configuration candidate in memory and reloads settings live without restarting the Minecraft server. Requires the `minebridge.admin` permission (OP by default).
 
 ```text
 /minebridge reload
@@ -175,24 +198,20 @@ Validates and reloads `config.yml`, updating active integration services in-plac
 
 #### First-Boot Recovery
 
-In MineBridge 1.3.1, missing credentials at startup cause the plugin to enter the `INVALID_CONFIGURATION` state rather than disabling itself. When you add your bot token or webhook URL to `config.yml`, running `/minebridge reload` validates the configuration and immediately starts the integration service.
+In MineBridge v1.4.0, missing credentials at startup cause the plugin to enter the `INVALID_CONFIGURATION` state rather than disabling itself. When you add your bot token or webhook URL to `config.yml`, running `/minebridge reload` validates the configuration and immediately starts the active services.
 
-#### In-Place Service Updates
+#### Seamless Mode Transitions
 
-MineBridge employs dynamic service re-binding. When `/minebridge reload` is executed:
-- The configuration candidate is loaded and validated before applying any changes. If syntax errors or invalid placeholders are detected, the reload is aborted with an error message and the current configuration remains running untouched.
-- Event listeners (`ChatListener`, `DiscordEventNotifier`) update their internal service references dynamically without re-registering Bukkit event listeners, preventing duplicate listener registration or memory leaks.
+`/minebridge reload` supports live runtime transitions between all 9 mode combinations:
+- `BOT <-> WEBHOOK`
+- `BOT <-> HYBRID`
+- `WEBHOOK <-> HYBRID`
+- `BOT <-> BOT`, `WEBHOOK <-> WEBHOOK`, `HYBRID <-> HYBRID`
 
-#### Integration Mode Switching
-
-`/minebridge reload` supports seamless runtime switching between `BOT` and `WEBHOOK` modes:
-- **BOT → WEBHOOK**: Safely cancels bot tasks, shuts down JDA gateway threads, initializes the `WebhookService`, and re-routes chat and event listeners to the webhook pipeline.
-- **WEBHOOK → BOT**: Shuts down the webhook background worker, initializes JDA, starts the bot connection asynchronously, and registers Discord gateway listeners.
-- **BOT → BOT**: Reloads bot credentials and channel bindings, reconnecting JDA if required.
-- **WEBHOOK → WEBHOOK**: Updates webhook destination URL, username templates, and avatar URLs in-place.
+Existing sessions and background workers are safely terminated before target services initialize, preventing duplicate message dispatch or listener leaks.
 
 > [!WARNING]
-> While MineBridge reloads without restarting the Minecraft server, **zero message interruption cannot be guaranteed** during reloads or mode transitions. Mode switching shuts down the previous gateway or worker before starting the new service, and asynchronous reconnection or rate-limiting delays may result in temporary message drops if chat occurs mid-transition.
+> While MineBridge reloads without restarting the Minecraft server, **zero message interruption cannot be guaranteed** during reloads or mode transitions if chat occurs mid-transition while workers are re-binding.
 
 ---
 
@@ -212,7 +231,7 @@ MineBridge provides the `/mb` shortcut alias for all commands:
 
 ## Permissions
 
-MineBridge declares the following administrative permission node:
+MineBridge declares the following administrative permission node in `plugin.yml`:
 
 ### `minebridge.admin`
 
@@ -224,7 +243,11 @@ MineBridge declares the following administrative permission node:
 
 ### Update Checker Notifications
 
-In v1.3.1, online players possessing the `minebridge.admin` permission receive in-game chat notifications when a newer stable, listed release of MineBridge is detected on Modrinth upon startup. Ordinary players do not receive these notifications.
+Online players possessing `minebridge.admin` receive in-game chat notifications when a newer stable release of MineBridge is detected on Modrinth:
+- On plugin startup (`notifications.admin-update-notification: true`).
+- When an administrator joins the server (`notifications.admin-update-notification-on-join: true`).
+
+Ordinary players do not receive update alerts.
 
 ### Granting Permissions
 
@@ -245,31 +268,26 @@ To grant permission to an individual player:
 ## Usage Examples
 
 Display command help:
-
 ```text
 /minebridge help
 ```
 
 Check integration health and queue diagnostics:
-
 ```text
 /minebridge status
 ```
 
 View server capacity:
-
 ```text
 /minebridge server
 ```
 
 View online player list:
-
 ```text
 /minebridge players
 ```
 
 Reload configuration and apply mode changes:
-
 ```text
 /minebridge reload
 ```
@@ -288,4 +306,4 @@ Reload configuration and apply mode changes:
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

@@ -1,6 +1,6 @@
 # Developer Guide
 
-Welcome to the MineBridge Developer Guide! This guide provides architecture overviews, build instructions, and guidelines for contributing to MineBridge.
+Welcome to the MineBridge Developer Guide! This document details the software architecture, subsystem pipelines, build configuration, and development standards for MineBridge v1.4.0.
 
 ---
 
@@ -8,40 +8,43 @@ Welcome to the MineBridge Developer Guide! This guide provides architecture over
 
 1. [Project Overview](#project-overview)
 2. [Technology Stack](#technology-stack)
-3. [Architecture & Subsystems](#architecture--subsystems)
-   - [3.1 LifecycleManager](#31-lifecyclemanager)
-   - [3.2 ChatMetadataService & Hook Architecture](#32-chatmetadataservice--hook-architecture)
-   - [3.3 ChatClassifier & Privacy Filtering](#33-chatclassifier--privacy-filtering)
-   - [3.4 ChatDeduplicator](#34-chatdeduplicator)
-   - [3.5 PaperChatBridge](#35-paperchatbridge)
-   - [3.6 WebhookService](#36-webhookservice)
-   - [3.7 UpdateChecker](#37-updatechecker)
-4. [Development Environment](#development-environment)
+3. [Architecture & Subsystem Pipelines](#architecture--subsystem-pipelines)
+   - [3.1 LifecycleManager & Transition State Machine](#31-lifecyclemanager--transition-state-machine)
+   - [3.2 Modular Configuration & Migration Engine](#32-modular-configuration--migration-engine)
+   - [3.3 Bidirectional Chat & Markdown Formatting Engine](#33-bidirectional-chat--markdown-formatting-engine)
+   - [3.4 Skin Avatar Resolution Service (SkinAvatarService)](#34-skin-avatar-resolution-service-skinavatarservice)
+   - [3.5 Long Webhook Message Splitting (WebhookMessageSplitter)](#35-long-webhook-message-splitting-webhookmessagesplitter)
+   - [3.6 DiscordSRV-Inspired Embed Redesign (DiscordEmbedFactory)](#36-discordsrv-inspired-embed-redesign-discordembedfactory)
+   - [3.7 ChatClassifier & Privacy Filtering](#37-chatclassifier--privacy-filtering)
+   - [3.8 ChatDeduplicator](#38-chatdeduplicator)
+   - [3.9 ChatMetadataService & Hook Architecture](#39-chatmetadataservice--hook-architecture)
+   - [3.10 WebhookService & Rate-Limiting](#310-webhookservice--rate-limiting)
+   - [3.11 UpdateChecker](#311-updatechecker)
+4. [Development Environment Setup](#development-environment-setup)
 5. [Building and Testing](#building-and-testing)
-6. [Code Guidelines](#code-guidelines)
+6. [Code Guidelines & Standards](#code-guidelines--standards)
 7. [Useful Links](#useful-links)
 
 ---
 
 ## Project Overview
 
-MineBridge is an open-source Minecraft server plugin that bridges in-game chat and server events with Discord. It is engineered with a decoupled lifecycle, non-blocking asynchronous event handling, and defensive soft-dependency hooks.
+MineBridge is an open-source Minecraft server plugin providing three supported integration modes (**BOT**, **WEBHOOK**, and **HYBRID**). It is engineered with a decoupled lifecycle, non-blocking asynchronous event handling, defensive soft-dependency reflection, and strict global-chat-only privacy guarantees.
 
 ---
 
 ## Technology Stack
 
-- **Java**: Java 21 (LTS)
-- **Minecraft Server API**: Spigot API 1.20.6 / Paper 1.20.6
-- **Discord Library**: JDA (Java Discord API) 5.6.1
-- **HTTP Client**: OkHttp 4.12.0 (for Webhook delivery and Modrinth API checks)
-- **JSON Processing**: Gson 2.10.1
-- **Build System**: Gradle 8.8+ with Gradle Shadow Plugin
-- **Testing**: JUnit 5, Mockito 5, Bukkit Mock frameworks
+- **Java**: Java 21 (LTS) — utilizing modern Java records, pattern matching, and switch expressions.
+- **Minecraft Server API**: Spigot API 1.20.6 / Paper 1.20.6 (`EventPriority.MONITOR`).
+- **Discord Gateway & API**: JDA (Java Discord API) 5.6.1 (shaded & relocated under `com.minebridge.libs.jda`).
+- **HTTP Client**: OkHttp 4.12.0 (shaded & relocated under `com.minebridge.libs.okhttp3`).
+- **Build System**: Gradle 8.3+ with `com.gradleup.shadow` 8.3.6.
+- **Testing**: JUnit 5 (JUnit Jupiter 6.1.3 engine), Mockito 5.
 
 ---
 
-## Architecture & Subsystems
+## Architecture & Subsystem Pipelines
 
 ```mermaid
 flowchart TD
@@ -59,90 +62,111 @@ flowchart TD
     subgraph Dispatch Pipeline
         LM -->|BOT Mode| DS[DiscordService / JDA]
         LM -->|WEBHOOK Mode| WS[WebhookService / OkHttp]
+        LM -->|HYBRID Mode| HY[Directional Router]
+        HY -->|Outbound Chat & Events| WS
+        HY -->|Inbound Chat| DS
     end
 
     subgraph Discord
         DS -->|Gateway / REST| DC[Discord Channel]
         WS -->|HTTPS Webhook| DC
+        DC -->|User Chat| DS
     end
 ```
 
-### 3.1 LifecycleManager
-`com.minebridge.lifecycle.LifecycleManager` manages the decoupled plugin lifecycle.
-- **Startup**: Validates configuration candidates. If credentials are missing, enters `INVALID_CONFIGURATION` without disabling the plugin.
-- **Reloading**: Handles dynamic in-place updates via `/mb reload`. Rebinds `ChatListener` and `DiscordEventNotifier` references without re-registering Bukkit event handlers.
-- **Mode Transitions**: Orchestrates runtime transitions between `BOT` and `WEBHOOK` modes, shutting down existing gateway or worker threads before spinning up the target service.
+### 3.1 LifecycleManager & Transition State Machine
+`com.minebridge.lifecycle.LifecycleManager` manages the decoupled plugin lifecycle:
+- **Startup**: Validates candidate settings. If credentials are missing, enters `INVALID_CONFIGURATION` without disabling the plugin or canceling Bukkit listeners.
+- **Live In-Place Reloading**: `/mb reload` validates candidates in memory before committing. Re-binds `ChatListener` and `DiscordEventNotifier` references dynamically without re-registering Bukkit listeners.
+- **Full 9-Mode Transition State Machine**: Safely transitions across all 9 combinations (`BOT <-> HYBRID`, `WEBHOOK <-> HYBRID`, `BOT <-> WEBHOOK`, and same-mode reloads), shutting down prior gateways and worker threads before activating target services.
 
-### 3.2 ChatMetadataService & Hook Architecture
-`com.minebridge.hook.ChatMetadataService` serves as a unified abstraction layer over 5 optional integrations:
-- `LuckPermsHook`: Resolves context-aware prefixes and suffixes directly via the LuckPerms API.
-- `VaultHook`: Resolves chat prefixes via Vault's `Chat` provider when LuckPerms is absent.
-- `EssentialsHook`: Resolves player nicknames and sanitized display names.
-- `MultiverseHook`: Resolves custom world aliases with fallback to Bukkit world names.
-- `PlaceholderApiHook`: Safely evaluates arbitrary `%...%` placeholders on configuration templates.
+### 3.2 Modular Configuration & Migration Engine
+- **Modular Loaders**: Loads `config.yml`, `messages.yml`, `events.yml`, and `advanced.yml` through `ConfigLoader` and `ConfigDefaults`.
+- **Environment Variable Engine**: Resolves `${VAR_NAME}` and `${VAR_NAME:default}` on sensitive strings and channel IDs.
+- **ConfigMigrationManager**: Detects legacy single-file setups, generates safety backups in `plugins/MineBridge/backups/`, maps 108 keys to the 4 files, and sets `migration.version: 1`.
 
-All hooks follow safe-loading patterns: classes are loaded only if the target plugin is present, and exceptions are trapped cleanly via `HookUtil.checkFatal()`.
+### 3.3 Bidirectional Chat & Markdown Formatting Engine
+- **`MinecraftToDiscordFormatter`**: Translates `&`/`§` codes (including hex `§x`, `&#`, `{#}`) into Discord Markdown (`**bold**`, `*italic*`, `__underline__`, `~~strike~~`, `||spoiler||`). Normalizes colors and escapes user-supplied Markdown.
+- **`DiscordToMinecraftFormatter`**: Translates Discord Markdown into Minecraft `§` codes (`§l`, `§o`, `§n`, `§m`, `§7`). Strips raw `§` characters to prevent unauthorized color injection or rank spoofing.
 
-### 3.3 ChatClassifier & Privacy Filtering
+### 3.4 Skin Avatar Resolution Service (`SkinAvatarService`)
+- Resolves player skin head avatars from `https://mc-heads.net/avatar/{uuid}/100`.
+- Thread-safe, non-blocking `ConcurrentHashMap` TTL cache (default TTL: 60 minutes, max 2000 entries).
+- Automatically clears entries on player quit and `/mb reload`. Gracefully falls back to `"Steve"`.
+
+### 3.5 Long Webhook Message Splitting (`WebhookMessageSplitter`)
+- Splits outbound messages exceeding 2000 characters into valid segments (`<= 2000` chars).
+- Detects natural newline and word boundaries.
+- Preserves UTF-16 surrogate pairs (emojis) and propagates open styling tags across segment boundaries.
+
+### 3.6 DiscordSRV-Inspired Embed Redesign (`DiscordEmbedFactory`)
+- Replaces heavy cards with compact author-style embeds featuring a single-line author header and player skin head avatar (`https://mc-heads.net/avatar/{player}/64`).
+- Completely eliminates redundant embed timestamps (`setTimestamp()`) and default footers (`DEFAULT_FOOTER = ""`).
+- Event-specific colors: Join (`#43B581`), First Join (`#FAA61A`), Leave (`#EF5350`), Death (`#E74C3C`), Advancement (`#3498DB`), Challenge (`#F1C40F`), Server Online (`#43B581`), Server Offline (`#EF5350`).
+
+### 3.7 ChatClassifier & Privacy Filtering
 `com.minebridge.classifier.ChatClassifier` enforces strict privacy boundaries:
-- Rejects whisper commands (`/msg`, `/tell`, `/w`, `/r`).
-- Filters out bracketed channel prefixes (e.g. `[Party]`, `[Staff]`, `[Local]`, `[Faction]`).
-- Evaluates recipient audience against `chat.cross-world.mode` (`GLOBAL`, `PER_WORLD`, or `FILTERED`).
+- Discards whisper commands (`/msg`, `/tell`, `/w`, `/r`).
+- Rejects tagged channel prefixes (`[Party]`, `[Staff]`, `[Local]`, `[Faction]`, etc.).
+- Verifies audience viewers against `chat-routing.cross-world.mode` (`GLOBAL`, `PER_WORLD`, `FILTERED`).
 
-### 3.4 ChatDeduplicator
-`com.minebridge.chat.ChatDeduplicator` provides sliding time-window deduplication (default: 2.0 seconds) keyed by player UUID and message content. This guarantees that duplicate events across dual Paper/Bukkit pipelines or concurrent reloads never result in duplicate Discord messages.
+### 3.8 ChatDeduplicator
+`com.minebridge.chat.ChatDeduplicator` maintains a thread-safe sliding 2.0-second time-window cache keyed by `(PlayerUUID, MessageContent)`, preventing duplicate relays across Paper's dual pipelines.
 
-### 3.5 PaperChatBridge
-`com.minebridge.listener.PaperChatBridge` detects modern Paper environments at runtime and registers reflectively for `io.papermc.paper.event.player.AsyncChatEvent`, converting Adventure components into plain text while preserving compatibility with Spigot.
+### 3.9 ChatMetadataService & Hook Architecture
+`com.minebridge.hook.ChatMetadataService` unifies all five optional integrations:
+- `LuckPermsHook`: Resolves context-aware prefixes and suffixes.
+- `VaultHook`: Resolves chat prefixes via Vault Chat when LuckPerms is absent.
+- `EssentialsHook`: Resolves player nicknames while keeping `{player}` pinned to `player.getName()`.
+- `MultiverseHook`: Resolves world aliases with fallback to Bukkit world names.
+- `PlaceholderApiHook`: Safely evaluates `%...%` placeholders on configuration templates only.
 
-### 3.6 WebhookService
-`com.minebridge.discord.WebhookService` executes outbound Discord deliveries using an asynchronous single-worker thread pool and an internal 100-item queue. It automatically handles HTTP 429 rate-limiting responses with exponential backoff.
+### 3.10 WebhookService & Rate-Limiting
+Executes outbound deliveries using a dedicated background worker thread pool and an internal 100-item queue with exponential backoff for HTTP 429 responses.
 
-### 3.7 UpdateChecker
-`com.minebridge.update.UpdateChecker` connects to Modrinth API v2 (`https://api.modrinth.com/v2/project/minebridge/version`) during startup on a background thread. It compares release versions and notifies online players with `minebridge.admin` permissions.
+### 3.11 UpdateChecker
+Asynchronously queries Modrinth API v2 on startup, comparing semantic versions and alerting online administrators with `minebridge.admin` permission.
 
 ---
 
-## Development Environment
+## Development Environment Setup
 
 ### Prerequisites
 - **JDK 21** or higher.
 - **Git**.
-- An IDE with Gradle support (e.g., IntelliJ IDEA, Eclipse, VS Code).
+- An IDE with Gradle support (IntelliJ IDEA recommended).
 
-### Getting the Source Code
+### Cloning the Repository
 
 ```bash
-git clone https://github.com/aridrochatterjee/Minebridge.git
-cd Minebridge
+git clone https://github.com/aridrochatterjee/MineBridge.git
+cd MineBridge
 ```
 
 ---
 
 ## Building and Testing
 
-### Compile and Assemble JAR
+### Compile and Package Shadow JAR
 
 On Linux / macOS:
 ```bash
-./gradlew build
+./gradlew shadowJar
 ```
 
 On Windows:
-```bash
-gradlew.bat build
+```cmd
+gradlew.bat shadowJar
 ```
 
-The compiled plugin JAR is generated at:
+The compiled shaded JAR is output to:
 ```text
-build/libs/MineBridge-1.3.1.jar
+build/libs/MineBridge-1.4.0.jar
 ```
 
 ### Running Test Suites
 
-MineBridge includes over 50 unit tests covering lifecycle management, chat classification, deduplication, hook fallbacks, webhook delivery, and update checking.
-
-Run all unit tests with:
+Run all automated unit test suites with:
 ```bash
 ./gradlew test
 ```
@@ -154,21 +178,20 @@ Generate test coverage reports:
 
 ---
 
-## Code Guidelines
+## Code Guidelines & Standards
 
-When submitting pull requests or modifying the codebase:
 1. **Target Java 21**: Utilize modern Java features (records, pattern matching, switch expressions) where appropriate.
-2. **Defensive Hook Design**: Never introduce hard dependencies on optional plugins. Trapped reflection and Bukkit `ServicesManager` lookups must degrade gracefully.
-3. **Thread Safety**: Never perform network I/O or blocking operations on the Minecraft server primary thread.
-4. **Security by Design**: Never parse untrusted player input through placeholder engines. Never expose credentials in status outputs or log messages.
-5. **Test Coverage**: Write unit tests for new formatting logic, classifiers, or lifecycle transitions.
+2. **Defensive Hook Design**: Never introduce hard compile dependencies on optional plugins. Trapped reflection via `HookUtil` must degrade cleanly.
+3. **Thread Safety**: Never perform network I/O, webhook transmissions, or blocking operations on the Minecraft primary server thread.
+4. **Security by Design**: Never parse untrusted player input through placeholder engines. Never expose secrets or bot tokens in status outputs or log messages.
+5. **Test Coverage**: Add corresponding JUnit test cases when introducing new formatters, classifiers, or lifecycle transitions.
 
 ---
 
 ## Useful Links
 
-- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
-- [GitHub Issues](https://github.com/aridrochatterjee/Minebridge/issues)
+- [GitHub Repository](https://github.com/aridrochatterjee/MineBridge)
+- [GitHub Issues](https://github.com/aridrochatterjee/MineBridge/issues)
 - [Modrinth Project](https://modrinth.com/plugin/minebridge)
 - [PaperMC Documentation](https://docs.papermc.io/)
 - [JDA Documentation](https://jda.wiki/)
@@ -177,4 +200,4 @@ When submitting pull requests or modifying the codebase:
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

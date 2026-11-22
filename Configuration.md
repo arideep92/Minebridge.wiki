@@ -1,304 +1,203 @@
 # Configuration Guide
 
-MineBridge provides a flexible YAML-based configuration system that allows server administrators to customize Discord integration, chat synchronization, cross-world scoping, player notifications, death messages, achievements, and third-party integrations.
-
-All configuration options are managed through `config.yml`, which is automatically generated when MineBridge starts for the first time.
+MineBridge v1.4.0 organizes all settings across **four modular YAML files** in `plugins/MineBridge/`, separating core connection settings, message templates, event notifications, and advanced technical options.
 
 ---
 
 ## Table of Contents
 
-1. [Discord Connection & Integration Modes](#1-discord-connection--integration-modes)
-   - [1.1 Integration Modes](#11-integration-modes)
-   - [1.2 BOT Mode Configuration](#12-bot-mode-configuration)
-   - [1.3 WEBHOOK Mode Configuration](#13-webhook-mode-configuration)
-   - [1.4 Embed Footer Customization](#14-embed-footer-customization)
-2. [Server Settings](#2-server-settings)
-3. [Cross-World Chat Scoping](#3-cross-world-chat-scoping)
-4. [Message Formatting & Placeholders](#4-message-formatting--placeholders)
-   - [4.1 Minecraft to Discord](#41-minecraft-to-discord)
-   - [4.2 Discord to Minecraft](#42-discord-to-minecraft)
-   - [4.3 Player Join and Leave Messages](#43-player-join-and-leave-messages)
-   - [4.4 Server Status and Player List](#44-server-status-and-player-list)
-5. [Feature Toggles](#5-feature-toggles)
-6. [Update Checker](#6-update-checker)
-7. [Death Messages](#7-death-messages)
-8. [Achievements and Challenges](#8-achievements-and-challenges)
-9. [Discord Events](#9-discord-events)
-10. [Placeholder Reference](#10-placeholder-reference)
-11. [Security Best Practices](#11-security-best-practices)
-12. [Practical Configuration Examples](#12-practical-configuration-examples)
+1. [Modular Architecture Overview](#1-modular-architecture-overview)
+2. [Environment Variable Resolution](#2-environment-variable-resolution)
+3. [Automated Legacy Migration & Safe Backups](#3-automated-legacy-migration--safe-backups)
+4. [File 1: config.yml (Core Settings)](#4-file-1-configyml-core-settings)
+5. [File 2: messages.yml (Message Templates)](#5-file-2-messagesyml-message-templates)
+6. [File 3: events.yml (Event Routing & Embeds)](#6-file-3-eventsyml-event-routing--embeds)
+7. [File 4: advanced.yml (Advanced Technical Settings)](#7-file-4-advancedyml-advanced-technical-settings)
+8. [Complete Placeholder Reference Table](#8-complete-placeholder-reference-table)
+9. [Practical Configuration Examples](#9-practical-configuration-examples)
+   - [Example 1: Standard BOT Mode](#example-1-standard-bot-mode)
+   - [Example 2: Lightweight WEBHOOK Mode](#example-2-lightweight-webhook-mode)
+   - [Example 3: Production HYBRID Mode](#example-3-production-hybrid-mode)
+10. [Reloading Configuration Live](#10-reloading-configuration-live)
 
 ---
 
-## 1. Discord Connection & Integration Modes
+## 1. Modular Architecture Overview
 
-The `discord` section defines how MineBridge connects to Discord. MineBridge supports two mutually exclusive integration modes: **BOT** and **WEBHOOK**.
-
-### 1.1 Integration Modes
-
-Set the active integration mode using `discord.mode`:
-
-```yaml
-discord:
-  mode: BOT # Options: BOT or WEBHOOK (case-insensitive, default: BOT)
+```text
+plugins/MineBridge/
+├── config.yml      # Core settings, connection credentials, mode, and master feature toggles
+├── messages.yml    # User-facing chat, player, death, and advancement notification templates
+├── events.yml      # Event notification routing, channel overrides, embed styling, and categories
+└── advanced.yml    # Cross-world routing, Markdown translation toggles, webhook identity, and footers
 ```
 
-| Mode | Transport | Directionality | Requirements |
-|---|---|---|---|
-| `BOT` | JDA 5 Gateway | Bidirectional (Minecraft ↔ Discord) | Discord bot application, bot token, Message Content Intent, channel ID |
-| `WEBHOOK` | HTTP Webhook (OkHttp) | Outbound only (Minecraft → Discord) | Discord webhook URL |
+All four configuration files are automatically created when MineBridge first boots.
 
-> [!IMPORTANT]
-> MineBridge supports exactly two modes: `BOT` and `WEBHOOK`. There is no hybrid mode. Webhook mode is strictly outbound and cannot receive messages from Discord.
+---
 
-### 1.2 BOT Mode Configuration
+## 2. Environment Variable Resolution
 
-In `BOT` mode, MineBridge establishes a persistent gateway connection using JDA.
+MineBridge v1.4.0 supports inline environment variable resolution for sensitive credentials and channel IDs across configuration files:
+
+- `${VAR_NAME}` — Expands the environment variable; flags a configuration error if unset.
+- `${VAR_NAME:default_value}` — Expands the variable, falling back to `default_value` if unset.
+
+Supported fields:
+- `discord.bot-token` in `config.yml` (e.g. `bot-token: "${MINEBRIDGE_BOT_TOKEN}"`)
+- `discord.channel-id` in `config.yml` (e.g. `channel-id: "${MINEBRIDGE_CHANNEL_ID}"`)
+- `discord.webhook.url` in `config.yml` (e.g. `url: "${DISCORD_WEBHOOK_URL}"`)
+- Channel ID overrides in `events.yml` (`player-events.channel-id`, `deaths.discord.channel-id`, `advancements.discord.channel-id`, `server-events.channel-id`)
+
+> [!TIP]
+> **Zero Leakage Security**: Resolved secrets are stored strictly in volatile memory. They are **never** written back to disk or exposed in `/mb status` or server console logs.
+
+---
+
+## 3. Automated Legacy Migration & Safe Backups
+
+When upgrading an existing server from single-file `config.yml` configurations:
+1. MineBridge automatically detects legacy single-file configurations on startup.
+2. A timestamped safety backup is created under:
+   ```text
+   plugins/MineBridge/backups/config-legacy-YYYYMMDD-HHmmss.yml
+   ```
+3. All 108 existing configuration keys are automatically mapped into the four modular files with zero data loss.
+4. Custom keys and comments are safely preserved in the backup file.
+5. Migration is completely **idempotent**: once migrated, `migration.version: 1` in `advanced.yml` ensures subsequent restarts leave files untouched.
+
+---
+
+## 4. File 1: config.yml (Core Settings)
+
+Controls integration mode selection, connection credentials, and high-level feature toggles.
 
 ```yaml
 discord:
   mode: BOT
   bot-token: ""
   channel-id: ""
-```
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `mode` | String | `BOT` | Active integration mode (`BOT` or `WEBHOOK`). |
-| `bot-token` | String | `""` | Discord bot authentication token. |
-| `channel-id` | String | `""` | 17–20 digit Discord Snowflake channel ID for the primary relay channel. |
-
-#### Environment Variable Support
-In production environments, we recommend setting the `MINEBRIDGE_BOT_TOKEN` environment variable rather than hardcoding tokens into `config.yml`:
-
-```bash
-export MINEBRIDGE_BOT_TOKEN="YOUR_BOT_TOKEN"
-```
-If defined, `MINEBRIDGE_BOT_TOKEN` takes precedence over `discord.bot-token`.
-
-### 1.3 WEBHOOK Mode Configuration
-
-In `WEBHOOK` mode, MineBridge delivers chat and event notifications using asynchronous HTTP webhooks via OkHttp.
-
-```yaml
-discord:
-  mode: WEBHOOK
   webhook:
-    url: "https://discord.com/api/webhooks/123456789012345678/abcdefg_hijk..."
-    username: "{prefix}{player}"
-    avatar-url: "https://mc-heads.net/avatar/{player}/100"
-```
+    url: ""
 
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `url` | String | `""` | Full HTTPS Discord webhook URL (required in WEBHOOK mode). |
-| `username` | String | `"{prefix}{player}"` | Webhook message author name. Supports `{player}`, `{nickname}`, `{prefix}`, `{suffix}`, `{world}`, `{world_alias}`, `{server}`, and PAPI `%...%`. |
-| `avatar-url` | String | `""` | Webhook author avatar URL. Supports `{player}` and PAPI `%...%`. |
+features:
+  chat-relay: true
+  join-leave: true
+  deaths: true
+  advancements: true
+  server-status: true
+  player-list: true
 
-#### Fallback Behavior on System Embeds
-For system and event embeds (joins, leaves, deaths, advancements):
-- If `username` is `"{player}"` or `"{prefix}{player}"`, MineBridge automatically falls back to the configured server name (`server.name`).
-- If `avatar-url` contains `{player}`, it is cleared for system embeds so the webhook's default Discord avatar icon is displayed.
-
-### 1.4 Embed Footer Customization
-
-MineBridge provides global footer customization for all event embeds in both `BOT` and `WEBHOOK` modes:
-
-```yaml
-discord:
-  embed:
-    footer:
-      text: "{server} Events"
-      icon-url: "https://example.com/icon.png"
-```
-
-| Option | Default | Description |
-|---|---|---|
-| `text` | `""` | Embed footer text. Supports `{server}`. If blank, falls back to `discord-events.embeds.footer`. |
-| `icon-url` | `""` | Optional HTTP/HTTPS URL for the footer icon image. |
-
----
-
-## 2. Server Settings
-
-Configures global server metadata:
-
-```yaml
 server:
   name: "Minecraft Server"
+
+update-checker:
+  enabled: true
+
+notifications:
+  admin-update-notification: true
+  admin-update-notification-on-join: true
+
+startup:
+  banner: true
 ```
 
-| Option | Default | Description |
-|---|---|---|
-| `name` | `"Minecraft Server"` | Server name substituted into `{server}` placeholders across message templates, webhook author names, and embed footers. |
+| Key | Default | Type | Description | Apply Via |
+|---|---|---|---|---|
+| `discord.mode` | `BOT` | String | Active integration mode: `BOT`, `WEBHOOK`, or `HYBRID`. | Reload |
+| `discord.bot-token` | `""` | String | Discord bot token for BOT and HYBRID modes (supports `${VAR}`). | Reload |
+| `discord.channel-id` | `""` | String | 17–20 digit Snowflake ID of primary Discord text channel. | Reload |
+| `discord.webhook.url` | `""` | String | Discord Webhook URL for WEBHOOK and HYBRID modes (supports `${VAR}`). | Reload |
+| `features.chat-relay` | `true` | Boolean | Master toggle for Minecraft ↔ Discord chat relay. | Reload |
+| `features.join-leave` | `true` | Boolean | Master toggle for player join, leave, and first-join alerts. | Reload |
+| `features.deaths` | `true` | Boolean | Master toggle for player death announcements. | Reload |
+| `features.advancements` | `true` | Boolean | Master toggle for advancement and challenge announcements. | Reload |
+| `features.server-status` | `true` | Boolean | Enables `/minebridge server` in-game status command. | Reload |
+| `features.player-list` | `true` | Boolean | Enables `/minebridge players` in-game player list command. | Reload |
+| `server.name` | `"Minecraft Server"` | String | Server name placeholder value used by `{server}` across templates. | Reload |
+| `update-checker.enabled` | `true` | Boolean | Checks Modrinth on startup for newer releases. | Reload |
+| `notifications.admin-update-notification` | `true` | Boolean | Notifies online admins on startup if an update is found. | Reload |
+| `notifications.admin-update-notification-on-join` | `true` | Boolean | Notifies admins when they join the server if an update is available. | Reload |
+| `startup.banner` | `true` | Boolean | Displays MineBridge ASCII banner in console on startup. | Restart |
 
 ---
 
-## 3. Cross-World Chat Scoping
+## 5. File 2: messages.yml (Message Templates)
 
-Multi-world servers can customize chat relay scope using the `chat.cross-world` section:
+Defines user-facing text formatting for chat relay, player connection alerts, server status, deaths, and advancements. Supports Minecraft color codes (`&` or `§`) and Discord Markdown (`**bold**`, `*italic*`).
 
 ```yaml
 chat:
-  cross-world:
-    mode: GLOBAL # GLOBAL, PER_WORLD, or FILTERED
-    enabled-worlds:
-      - "world"
-      - "world_nether"
-      - "world_the_end"
-```
+  minecraft-to-discord: "{prefix}{player}{suffix} » {message}"
+  minecraft-to-discord-webhook: "{message}"
+  discord-to-minecraft: "&8[&bDiscord&8] &7{player}&8: &f{message}"
 
-| Option | Default | Description |
-|---|---|---|
-| `mode` | `GLOBAL` | Cross-world chat relay mode: `GLOBAL`, `PER_WORLD`, or `FILTERED`. |
-| `enabled-worlds` | `[]` | List of allowed world names when `mode` is `FILTERED`. |
-
-### Mode Details:
-1. **`GLOBAL` (Default)**:
-   - Forwards messages only if they are delivered to **all online players** across the server (`recipients.containsAll(onlinePlayers)`).
-   - If in-game chat is scoped to a single world while players are online in other worlds, it is treated as non-global and filtered out.
-2. **`PER_WORLD`**:
-   - Forwards messages if they are delivered publicly to **all online players in the sender's current world**.
-   - Preserves strict privacy: channel messages delivered to only a subset of players in that world (e.g. party or local proximity chat) are still rejected.
-3. **`FILTERED`**:
-   - Forwards messages only if the sender is currently in one of the worlds listed in `enabled-worlds`.
-   - Messages from unlisted worlds (staff worlds, builder plots, minigames) are rejected.
-
----
-
-## 4. Message Formatting & Placeholders
-
-### 4.1 Minecraft to Discord
-
-Controls how Minecraft chat messages appear in Discord:
-
-```yaml
-messages:
-  minecraft-to-discord: "{prefix}**{player}**{suffix}: {message}"
-```
-
-**Allowed Placeholders:**
-- `{player}` — Genuine Minecraft account username (`player.getName()`).
-- `{nickname}` — EssentialsX nickname (falls back to display name or username).
-- `{display_name}` — Player display name.
-- `{message}` — User chat message content.
-- `{timestamp}` — UTC ISO-8601 timestamp.
-- `{server}` — Configured server name (`server.name`).
-- `{prefix}` — LuckPerms group prefix (or Vault Chat fallback).
-- `{suffix}` — LuckPerms group suffix (or Vault Chat fallback).
-- `{world}` — Bukkit world name.
-- `{world_alias}` — Multiverse-Core world alias (falls back to world name).
-- `%...%` — PlaceholderAPI placeholders (expanded if installed).
-
-> [!TIP]
-> MineBridge formats `{prefix}` with a trailing space and `{suffix}` with a leading space automatically. If a player has no prefix or suffix, MineBridge cleans up the spacing so extra whitespace is never displayed.
-
-### 4.2 Discord to Minecraft
-
-Controls how Discord messages appear inside Minecraft (`BOT` mode only):
-
-```yaml
-messages:
-  discord-to-minecraft: "&9[Discord] &f{player}: {message}"
-```
-
-**Allowed Placeholders:**
-- `{player}` — Discord sender username or server nickname.
-- `{display_name}` — Discord server display name.
-- `{username}` — Discord account username.
-- `{message}` — Discord message text.
-- `{timestamp}` — UTC ISO-8601 timestamp.
-- `{server}` — Configured server name.
-- `{prefix}` — Bot prefix.
-
-### 4.3 Player Join and Leave Messages
-
-```yaml
-messages:
-  player-join: "🟢 **{player}** joined the server."
-  player-leave: "🔴 **{player}** left the server."
-```
-
-**Allowed Placeholders:**
-- `{player}`, `{nickname}`, `{display_name}`, `{timestamp}`, `{server}`, `{prefix}`, `{suffix}`, `{world}`, `{world_alias}`.
-
-### 4.4 Server Status and Player List
-
-Templates used by `/minebridge server` and `/minebridge players`:
-
-```yaml
-messages:
+player:
+  join: "🟢 **{player}** joined the server."
+  leave: "🔴 **{player}** left the server."
+  first-join: "🌟 Welcome **{player}** to the server for the first time!"
   server-status: "&7Server &8| &a{online}&7/&f{max} players online"
   player-list: "&7Online players (&f{online}&7/&f{max}&7): {players}"
+
+deaths:
+  player-kill: "&c☠ {victim} was slain by {killer}"
+  mob-kill: "&c☠ {victim} was slain by {killer}"
+  fall: "&c☠ {victim} fell to their death"
+  lava: "&c☠ {victim} tried to swim in lava"
+  fire: "&c☠ {victim} burned to death"
+  drowning: "&c☠ {victim} drowned"
+  void: "&c☠ {victim} fell out of the world"
+  explosion: "&c☠ {victim} died in an explosion"
+  environmental: "&c☠ {victim} died from {cause}"
+  other: "&c☠ {victim} died"
+
+advancements:
+  normal: "&a✦ {player} has made the advancement [{title}]!"
+  challenge: "&6🏆 {player} has completed the challenge [{title}]!"
 ```
 
-**Allowed Placeholders:**
-- `server-status`: `{online}`, `{max}`, `{server}`.
-- `player-list`: `{online}`, `{max}`, `{players}`, `{server}`.
-
----
-
-## 5. Feature Toggles
-
-The `features` section enables or disables individual MineBridge subsystems:
-
-```yaml
-features:
-  chat-relay: true
-  join-leave-notifications: true
-  server-status: true
-  player-list: true
-```
-
-| Option | Default | Description |
+| Key | Default | Description |
 |---|---|---|
-| `chat-relay` | `true` | Chat synchronization (two-way in BOT mode, outbound-only in WEBHOOK mode). |
-| `join-leave-notifications` | `true` | Player join, leave, and first-join notifications. |
-| `server-status` | `true` | Enables the `/minebridge server` command. |
-| `player-list` | `true` | Enables the `/minebridge players` command. |
+| `chat.minecraft-to-discord` | `"{prefix}{player}{suffix} » {message}"` | Outbound chat template for BOT mode. |
+| `chat.minecraft-to-discord-webhook` | `"{message}"` | Outbound chat template for WEBHOOK and HYBRID modes (player identity is shown on webhook). |
+| `chat.discord-to-minecraft` | `"&8[&bDiscord&8] &7{player}&8: &f{message}"` | Inbound chat template for BOT and HYBRID modes. |
+| `player.join` | `"🟢 **{player}** joined the server."` | Join announcement template. |
+| `player.leave` | `"🔴 **{player}** left the server."` | Leave announcement template. |
+| `player.first-join` | `"🌟 Welcome **{player}** to the server for the first time!"` | First-time join welcome template. |
+| `player.server-status` | `"&7Server &8\| &a{online}&7/&f{max} players online"` | Response for `/minebridge server`. |
+| `player.player-list` | `"&7Online players (&f{online}&7/&f{max}&7): {players}"` | Response for `/minebridge players`. |
+| `deaths.<category>` | In-game death templates | Broadcast format for categorized death causes. |
+| `advancements.normal` | `"&a✦ {player} has made the advancement [{title}]!"` | Advancement broadcast template. |
+| `advancements.challenge` | `"&6🏆 {player} has completed the challenge [{title}]!"` | Challenge broadcast template. |
 
 ---
 
-## 6. Update Checker
+## 6. File 3: events.yml (Event Routing & Embeds)
 
-Controls automated release checks on Modrinth:
-
-```yaml
-update-checker:
-  enabled: true
-```
-
-| Option | Default | Description |
-|---|---|---|
-| `enabled` | `true` | Enables Modrinth update checking on server startup. |
-
-- **Startup Execution**: Queries the public Modrinth API (`api.modrinth.com`) once during startup.
-- **No Periodic Polling**: MineBridge does not run recurring background checks.
-- **Disabling**: Setting `enabled: false` completely disables update checking and notifications.
-
----
-
-## 7. Death Messages
-
-Configures in-game broadcasts and Discord death embeds:
+Manages Discord embed styling, channel overrides, and event category filters.
 
 ```yaml
-death-messages:
+player-events:
   enabled: true
+  channel-id: ""
+  join: true
+  leave: true
+  first-join: true
+  embeds:
+    enabled: true
 
+deaths:
+  enabled: true
   minecraft:
     enabled: true
     broadcast: true
-
   discord:
     enabled: true
     channel-id: ""
     embed: true
     title: "☠ Player death"
-    description: "{message}\nCategory: {category}\nCause: {cause}"
-    color: "#D32F2F"
-
+    description: "{message}"
+    color: "#E74C3C"
   categories:
     player-kill: true
     mob-kill: true
@@ -311,47 +210,20 @@ death-messages:
     environmental: true
     other: true
 
-  messages:
-    player-kill: "&c☠ {victim} was slain by {killer}"
-    mob-kill: "&c☠ {victim} was slain by {killer}"
-    fall: "&c☠ {victim} fell to their death"
-    lava: "&c☠ {victim} tried to swim in lava"
-    fire: "&c☠ {victim} burned to death"
-    drowning: "&c☠ {victim} drowned"
-    void: "&c☠ {victim} fell out of the world"
-    explosion: "&c☠ {victim} died in an explosion"
-    environmental: "&c☠ {victim} died from {cause}"
-    other: "&c☠ {victim} died"
-```
-
-- In `BOT` mode, `channel-id` directs death embeds to a specific channel (blank uses `discord.channel-id`). In `WEBHOOK` mode, embeds route to `discord.webhook.url`.
-- Supported placeholders in death messages and embed titles/descriptions: `{victim}`, `{killer}`, `{cause}`, `{category}`, `{server}`, `{prefix}` (and `{message}` in embed description).
-
----
-
-## 8. Achievements and Challenges
-
-Configures advancement and challenge notifications:
-
-```yaml
-achievements:
+advancements:
   enabled: true
-
   minecraft:
     enabled: true
-
   discord:
     enabled: true
     channel-id: ""
     title: "ADVANCEMENT UNLOCKED"
-    description: "{player} has unlocked {title}.\n{description}"
+    description: "{player} has unlocked {title}."
     challenge-title: "CHALLENGE COMPLETED"
-    challenge-description: "{player} has completed {title}!\n{description}"
-    color: "#2196F3"
-
+    challenge-description: "{player} has completed {title}!"
+    color: "#3498DB"
   challenges:
     enabled: true
-
   categories:
     story: true
     nether: true
@@ -360,157 +232,259 @@ achievements:
     husbandry: true
     other: true
 
-  messages:
-    normal: "&a✦ {player} has made the advancement [{title}]!"
-    challenge: "&6🏆 {player} has completed the challenge [{title}]!"
+server-events:
+  enabled: false
+  channel-id: ""
+  start: true
+  stop: true
 ```
 
-- Supported placeholders: `{player}`, `{title}`, `{description}`, `{category}`, `{challenge}`, `{server}`, `{prefix}`.
+| Key | Default | Description |
+|---|---|---|
+| `player-events.enabled` | `true` | Toggle player join/leave event system. |
+| `player-events.channel-id` | `""` | Channel override for player events (leave empty for primary channel). |
+| `player-events.join` / `leave` / `first-join` | `true` | Individual toggles for each player event type. |
+| `player-events.embeds.enabled` | `true` | Send player events as compact author-style Discord embeds. |
+| `deaths.discord.channel-id` | `""` | Channel override for death notifications (supports `${VAR}`). |
+| `deaths.discord.embed` | `true` | Send death notifications as Discord embeds. |
+| `deaths.discord.color` | `"#E74C3C"` | Sidebar hex color for death embeds (Crimson Red). |
+| `deaths.categories.*` | `true` | Enable/disable individual death categories. |
+| `advancements.discord.channel-id` | `""` | Channel override for advancement embeds (supports `${VAR}`). |
+| `advancements.discord.color` | `"#3498DB"` | Default hex color for advancements (Sky Blue). |
+| `advancements.challenges.enabled` | `true` | Toggle challenge advancement notifications (`#F1C40F`). |
+| `advancements.categories.*` | `true` | Enable/disable individual advancement categories. |
+| `server-events.enabled` | `false` | Master toggle for server online/offline notifications. |
+| `server-events.channel-id` | `""` | Channel override for server lifecycle embeds. |
+| `server-events.start` / `stop` | `true` | Toggles for `SERVER ONLINE` and `SERVER OFFLINE` embeds. |
 
 ---
 
-## 9. Discord Events
+## 7. File 4: advanced.yml (Advanced Technical Settings)
 
-Configures event filtering and channel routing:
+Contains cross-world routing, Markdown translation, webhook identity, and integration toggles.
 
 ```yaml
-discord-events:
-  enabled: true
+chat-routing:
+  cross-world:
+    mode: GLOBAL
+    enabled-worlds: []
 
-  embeds:
-    enabled: true
-    footer: "MineBridge | Minecraft Events"
+formatting:
+  minecraft-to-discord:
+    format-conversion: true
+    allow-bold: true
+    allow-italic: true
+    allow-underline: true
+    allow-strikethrough: true
+    allow-obfuscated: true
 
-  player-events:
-    enabled: true
-    channel-id: ""
-    join: true
-    leave: true
-    first-join: true
+  discord-to-minecraft:
+    format-conversion: true
+    allow-bold: true
+    allow-italic: true
+    allow-underline: true
+    allow-strikethrough: true
+    allow-code: true
+    show-attachments: true
 
-  achievements:
-    enabled: true
-    channel-id: ""
-    story: true
-    nether: true
-    end: true
-    adventure: true
-    husbandry: true
-    challenges: true
+webhook:
+  username: "{prefix}{player}"
+  avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
 
-  deaths:
+hybrid:
+  event-delivery: WEBHOOK
+
+embeds:
+  footer:
+    text: ""
+    icon-url: ""
+    default-text: ""
+
+integrations:
+  luckperms:
     enabled: true
-    channel-id: ""
-    player-kill: true
-    mob-kill: true
-    environmental: true
+  vault:
+    enabled: true
+  essentials:
+    enabled: true
+  multiverse:
+    enabled: true
+  placeholderapi:
+    enabled: true
+
+migration:
+  version: 1
 ```
 
----
-
-## 10. Placeholder Reference
-
-The following table summarizes all supported placeholders across MineBridge templates:
-
-| Placeholder | Description | Supported In |
+| Key | Default | Description |
 |---|---|---|
-| `{player}` | Genuine Minecraft account username (`player.getName()`) | `minecraft-to-discord`, `player-join`, `player-leave`, `achievements`, `discord.webhook.username`, `discord.webhook.avatar-url` |
-| `{nickname}` | EssentialsX nickname (fallback to display/real name) | `minecraft-to-discord`, `player-join`, `player-leave`, `discord.webhook.username` |
-| `{display_name}` | Player display name or Discord nickname | `minecraft-to-discord`, `discord-to-minecraft`, `player-join`, `player-leave` |
-| `{username}` | Discord account username | `discord-to-minecraft` |
-| `{message}` | Chat or event message content | `minecraft-to-discord`, `discord-to-minecraft`, `death-messages.discord.description` |
-| `{timestamp}` | UTC ISO-8601 formatted timestamp | `minecraft-to-discord`, `discord-to-minecraft`, `player-join`, `player-leave` |
-| `{server}` | Configured server name (`server.name`) | All templates, embed footers, and webhook usernames |
-| `{prefix}` | LuckPerms group prefix (or Vault Chat fallback) | `minecraft-to-discord`, `player-join`, `player-leave`, `death-messages`, `achievements`, `discord.webhook.username` |
-| `{suffix}` | LuckPerms group suffix (or Vault Chat fallback) | `minecraft-to-discord`, `player-join`, `player-leave`, `discord.webhook.username` |
-| `{world}` | Bukkit world name (`world.getName()`) | `minecraft-to-discord`, `player-join`, `player-leave`, `discord.webhook.username` |
-| `{world_alias}` | Multiverse-Core world alias (or world name fallback) | `minecraft-to-discord`, `player-join`, `player-leave`, `discord.webhook.username` |
-| `%...%` | PlaceholderAPI placeholders | `minecraft-to-discord`, `discord.webhook.username`, `discord.webhook.avatar-url` |
-| `{online}` | Connected player count | `server-status`, `player-list` |
-| `{max}` | Maximum server capacity | `server-status`, `player-list` |
-| `{players}` | Comma-separated online player list | `player-list` |
-| `{victim}` | Player who died | `death-messages` |
-| `{killer}` | Entity responsible for death | `death-messages` |
-| `{cause}` | Cause of death description | `death-messages` |
-| `{category}` | Event category name | `death-messages`, `achievements` |
-| `{title}` | Advancement/challenge title | `achievements` |
-| `{description}` | Advancement description | `achievements` |
-| `{challenge}` | Challenge completion indicator | `achievements` |
+| `chat-routing.cross-world.mode` | `GLOBAL` | Cross-world chat scoping: `GLOBAL`, `PER_WORLD`, or `FILTERED`. |
+| `chat-routing.cross-world.enabled-worlds` | `[]` | List of allowed world names when mode is `FILTERED`. |
+| `formatting.minecraft-to-discord.*` | `true` | Toggles for converting `&`/`§` codes into Discord Markdown. |
+| `formatting.discord-to-minecraft.*` | `true` | Toggles for converting Discord Markdown into Minecraft `§` codes. |
+| `formatting.discord-to-minecraft.show-attachments` | `true` | Relays Discord upload file names (e.g. `[image.png]`) in Minecraft. |
+| `webhook.username` | `"{prefix}{player}"` | Webhook author display name template. |
+| `webhook.avatar-url` | `"https://mc-heads.net/avatar/{uuid}/100"` | Webhook skin avatar URL template (supports `{uuid}` and `{player}`). |
+| `hybrid.event-delivery` | `WEBHOOK` | Transport for game event embeds in HYBRID mode: `WEBHOOK` or `BOT`. |
+| `embeds.footer.text` | `""` | Global embed footer text override (supports `{server}`). Empty by default. |
+| `embeds.footer.icon-url` | `""` | Global embed footer icon URL. |
+| `integrations.<plugin>.enabled` | `true` | Toggle detection for LuckPerms, Vault, Essentials, Multiverse, and PAPI. |
 
 ---
 
-## 11. Security Best Practices
+## 8. Complete Placeholder Reference Table
 
-1. **Keep Tokens & Webhooks Secret**: Never commit `config.yml` containing real tokens or webhook URLs to public Git repositories.
-2. **Use Environment Variables**: Prefer `export MINEBRIDGE_BOT_TOKEN="token"` in production.
-3. **PlaceholderAPI Security**: MineBridge strictly evaluates PlaceholderAPI only on administrator-defined configuration templates *prior* to message insertion. Player chat messages (`{message}`) are **never** evaluated by PlaceholderAPI, preventing placeholder injection attacks.
-4. **Identity Integrity**: `{player}` is strictly tied to `player.getName()` to prevent nickname spoofing in Discord logs and moderation.
+| Placeholder | Supported Contexts | Description |
+|---|---|---|
+| `{player}` | All templates, webhooks | Real Minecraft account username (`player.getName()`). Never spoofable. |
+| `{nickname}` | Chat, player events, webhooks | EssentialsX nickname (strips formatting and tildes). Falls back to username. |
+| `{display_name}` | Chat, player events | Player display name via Bukkit/Essentials. |
+| `{message}` | Chat relay templates | Content of the chat message (sanitized and escaped). |
+| `{timestamp}` | Chat and player templates | ISO-8601 formatted event timestamp. |
+| `{server}` | All templates, embed footers | Configured server name from `server.name`. |
+| `{prefix}` | Chat, player events, webhooks | Player group prefix from LuckPerms (or Vault fallback). |
+| `{suffix}` | Chat, player events, webhooks | Player group suffix from LuckPerms (or Vault fallback). |
+| `{world}` | Chat, player events, webhooks | Name of the Minecraft world where event occurred. |
+| `{world_alias}` | Chat, player events, webhooks | Multiverse-Core world alias (falls back to world name). |
+| `{uuid}` | Chat, webhooks | Player UUID string. |
+| `{channel}` | Discord-to-Minecraft chat | Name of the Discord text channel where message originated. |
+| `{username}` | Discord-to-Minecraft chat | Discord user's global account username. |
+| `{online}` | Server status, player list | Count of currently online players. |
+| `{max}` | Server status, player list | Maximum configured player capacity of the server. |
+| `{players}` | Player list command | Comma-separated list of online player names. |
+| `{victim}` | Death messages | Name of the player who died. |
+| `{killer}` | Death messages | Name of the attacking entity or player. |
+| `{cause}` | Death messages | Detailed cause of death. |
+| `{title}` | Advancement messages | Name of the unlocked advancement or challenge. |
+| `{description}` | Advancement messages | In-game description of the advancement. |
+| `{category}` | Advancement messages | Category of advancement (`story`, `nether`, `end`, etc.). |
+| `%...%` | Outgoing chat & webhook templates | Arbitrary PlaceholderAPI placeholders (evaluated on templates only). |
 
 ---
 
-## 12. Practical Configuration Examples
+## 9. Practical Configuration Examples
 
-### Example 1: Standard Survival SMP (BOT Mode with LuckPerms & EssentialsX)
+### Example 1: Standard BOT Mode
 
+Bidirectional chat synchronization with minimal DiscordSRV-style embeds:
+
+**`plugins/MineBridge/config.yml`**:
 ```yaml
 discord:
   mode: BOT
-  bot-token: "YOUR_BOT_TOKEN"
+  bot-token: "${MINEBRIDGE_BOT_TOKEN}"
   channel-id: "123456789012345678"
-  embed:
-    footer:
-      text: "Survival SMP • {server}"
-      icon-url: "https://example.com/logo.png"
+
+features:
+  chat-relay: true
+  join-leave: true
+  deaths: true
+  advancements: true
+  server-status: true
+  player-list: true
 
 server:
   name: "Survival SMP"
 
-chat:
-  cross-world:
-    mode: GLOBAL
-
-messages:
-  minecraft-to-discord: "{prefix}**{player}**{suffix}: {message}"
-  discord-to-minecraft: "&9[Discord] &f{player}: {message}"
+update-checker:
+  enabled: true
 ```
 
-### Example 2: Outbound Webhook Setup with Player Head Avatars
+---
 
+### Example 2: Lightweight WEBHOOK Mode
+
+High-performance outbound-only delivery without creating a bot application:
+
+**`plugins/MineBridge/config.yml`**:
 ```yaml
 discord:
   mode: WEBHOOK
   webhook:
-    url: "https://discord.com/api/webhooks/123456789012345678/abcdefg..."
-    username: "{prefix}{player}"
-    avatar-url: "https://mc-heads.net/avatar/{player}/100"
+    url: "https://discord.com/api/webhooks/123456789012345678/abcdefg_hijk..."
+
+features:
+  chat-relay: true
+  join-leave: true
+  deaths: true
+  advancements: true
+  server-status: true
+  player-list: true
 
 server:
-  name: "Vanilla Survival"
-
-chat:
-  cross-world:
-    mode: GLOBAL
+  name: "Survival SMP"
 ```
 
-### Example 3: Multi-World Network with Multiverse-Core Scoping
+---
 
+### Example 3: Production HYBRID Mode
+
+Best-of-both-worlds setup: player skin head avatars on Discord via Webhooks, with real-time inbound chat from Discord via Bot gateway:
+
+**`plugins/MineBridge/config.yml`**:
 ```yaml
 discord:
-  mode: BOT
-  bot-token: "YOUR_BOT_TOKEN"
+  mode: HYBRID
+  bot-token: "${MINEBRIDGE_BOT_TOKEN}"
   channel-id: "123456789012345678"
+  webhook:
+    url: "https://discord.com/api/webhooks/123456789012345678/abcdefg_hijk..."
+
+features:
+  chat-relay: true
+  join-leave: true
+  deaths: true
+  advancements: true
+  server-status: true
+  player-list: true
 
 server:
-  name: "MultiWorld Network"
-
-chat:
-  cross-world:
-    mode: FILTERED
-    enabled-worlds:
-      - "survival"
-      - "survival_nether"
-      - "survival_the_end"
-
-messages:
-  minecraft-to-discord: "&7[{world_alias}] {prefix}**{player}**{suffix}: {message}"
+  name: "Survival SMP"
 ```
+
+**`plugins/MineBridge/advanced.yml`**:
+```yaml
+hybrid:
+  event-delivery: WEBHOOK
+
+webhook:
+  username: "{prefix}{player}"
+  avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
+
+formatting:
+  minecraft-to-discord:
+    format-conversion: true
+    allow-bold: true
+    allow-italic: true
+    allow-underline: true
+    allow-strikethrough: true
+    allow-obfuscated: true
+
+  discord-to-minecraft:
+    format-conversion: true
+    allow-bold: true
+    allow-italic: true
+    allow-underline: true
+    allow-strikethrough: true
+    allow-code: true
+    show-attachments: true
+```
+
+---
+
+## 10. Reloading Configuration Live
+
+Apply configuration updates across all four files without restarting your Minecraft server:
+
+```text
+/minebridge reload
+```
+*(Or alias `/mb reload`)*
+
+MineBridge validates the updated files in memory before committing changes. If any YAML syntax errors or invalid tokens are detected, the reload is aborted and existing services remain running untouched.
+
+---
+
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

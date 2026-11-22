@@ -1,17 +1,17 @@
 # Building from Source
 
-This guide explains how to compile and package MineBridge v1.3.1 from source code.
+This guide explains how to compile and package MineBridge v1.4.0 from source code.
 
 ---
 
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)
-2. [Clone the Repository](#1-clone-the-repository)
-3. [Compile with Gradle](#2-compile-with-gradle)
-4. [Locate the Compiled JAR](#3-locate-the-compiled-jar)
-5. [Run the Test Suite](#4-run-the-test-suite)
-6. [Install on Your Test Server](#5-install-on-your-test-server)
+2. [Step 1 — Clone the Repository](#step-1--clone-the-repository)
+3. [Step 2 — Compile with Gradle](#step-2--compile-with-gradle)
+4. [Step 3 — Locate the Compiled JAR](#step-3--locate-the-compiled-jar)
+5. [Step 4 — Run the Test Suite](#step-4--run-the-test-suite)
+6. [Step 5 — Install on Your Test Server](#step-5--install-on-your-test-server)
 7. [Troubleshooting Build Issues](#troubleshooting-build-issues)
 
 ---
@@ -25,50 +25,49 @@ Before building MineBridge, verify that you have:
 
 ---
 
-## 1. Clone the Repository
+## Step 1 — Clone the Repository
 
 Clone the official MineBridge repository to your local machine:
 
 ```bash
-git clone https://github.com/aridrochatterjee/Minebridge.git
-cd Minebridge
+git clone https://github.com/aridrochatterjee/MineBridge.git
+cd MineBridge
 ```
 
 ---
 
-## 2. Compile with Gradle
+## Step 2 — Compile with Gradle
 
 MineBridge uses the Gradle Wrapper, so you do not need a separate Gradle installation.
 
 ### On Linux or macOS:
 
 ```bash
-./gradlew build
+./gradlew shadowJar
 ```
-
 *(If you get a permission error on the wrapper, run `chmod +x gradlew` first).*
 
 ### On Windows:
 
 ```cmd
-gradlew.bat build
+gradlew.bat shadowJar
 ```
 
-Gradle will automatically download dependencies, compile all Java source files, run the unit test suites, and generate the shadow JAR containing shaded dependencies (JDA, OkHttp, etc.).
+Gradle will automatically download dependencies, compile all Java source files, run unit test suites, and generate the shaded JAR containing relocated dependencies (JDA, OkHttp, Jackson, etc.).
 
 ---
 
-## 3. Locate the Compiled JAR
+## Step 3 — Locate the Compiled JAR
 
 Once the build completes successfully (`BUILD SUCCESSFUL`), find the compiled plugin file in:
 
 ```text
-build/libs/MineBridge-1.3.1.jar
+build/libs/MineBridge-1.4.0.jar
 ```
 
 ---
 
-## 4. Run the Test Suite
+## Step 4 — Run the Test Suite
 
 To run all unit tests without packaging the JAR:
 
@@ -83,14 +82,14 @@ build/reports/tests/test/index.html
 
 ---
 
-## 5. Install on Your Test Server
+## Step 5 — Install on Your Test Server
 
 1. Stop your Paper, Purpur, or Spigot test server.
-2. Copy `build/libs/MineBridge-1.3.1.jar` into your server's `plugins/` directory.
+2. Copy `build/libs/MineBridge-1.4.0.jar` into your server's `plugins/` directory.
 3. Start the server.
 4. Verify plugin initialization in the console:
    ```text
-   [INFO] [MineBridge] Enabling MineBridge v1.3.1
+   [INFO] [MineBridge] Enabling MineBridge v1.4.0
    ```
 5. Run `/mb status` in-game or via console to verify integration health.
 
@@ -105,10 +104,10 @@ build/reports/tests/test/index.html
   ```
 
 ### Dependency Download Failures
-- Verify that your network or firewall allows outbound HTTPS access to Maven Central and the PaperMC repository.
+- Verify that your network or firewall allows outbound HTTPS access to Maven Central and the SpigotMC repository.
 - Run a clean build:
   ```bash
-  ./gradlew clean build --refresh-dependencies
+  ./gradlew clean shadowJar --refresh-dependencies
   ```
 
 ### Permission Denied on `gradlew`
@@ -129,4 +128,4 @@ build/reports/tests/test/index.html
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

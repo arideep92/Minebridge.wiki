@@ -1,84 +1,145 @@
-# Requirements
+# Requirements & Prerequisites
 
-Before installing MineBridge, make sure your server environment meets the hardware, software, and network requirements detailed below.
-
----
-
-## 1. Minecraft Server Environment
-
-- **Minecraft Edition**: Minecraft: Java Edition.
-- **Server Software**:
-  - **Paper 1.20+** (Recommended): Fully tested and verified on Paper 1.20.6. Includes native support for Paper's modern Adventure-based `AsyncChatEvent`.
-  - **Purpur 1.20+**: Fully tested and compatible.
-  - **Spigot 1.20+**: Supported as an API-compatible target (`Spigot API 1.20.6-R0.1-SNAPSHOT` / `api-version: '1.20'`). Uses `AsyncPlayerChatEvent`.
-- **Java Runtime**: **Java 21 or newer** is strictly required. Verify your Java version:
-  ```bash
-  java -version
-  ```
+This page outlines the system, software, network, and permission requirements for running MineBridge v1.4.0.
 
 ---
 
-## 2. Discord Requirements
+## Table of Contents
 
-Discord requirements depend on which integration mode you select:
-
-### BOT Mode (Bidirectional Sync & Rich Embeds)
-- **Discord Bot Application**: Created via the [Discord Developer Portal](https://discord.com/developers/applications).
-- **Bot Token**: Provided via `discord.bot-token` or the `MINEBRIDGE_BOT_TOKEN` environment variable.
-- **Privileged Gateway Intent**: **Message Content Intent** must be toggled **ON** in the Discord Developer Portal under the **Bot** tab. Without this, the bot cannot read messages in Discord to forward them to Minecraft.
-- **Discord Text Channel**: A 17–20 digit Snowflake channel ID (`discord.channel-id`).
-- **Channel Permissions**: The bot must have:
-  - View Channels
-  - Send Messages
-  - Embed Links
-  - Read Message History
-
-### WEBHOOK Mode (Outbound Relay Only)
-- **Discord Webhook URL**: Created in Discord under **Channel Settings** → **Integrations** → **Webhooks**.
-- **URL Format**: Must be a valid HTTPS Discord webhook URL starting with `https://discord.com/api/webhooks/` or `https://discordapp.com/api/webhooks/`.
-- **No Bot Application Required**: Webhook mode requires no Discord bot application, bot token, or privileged gateway intents.
-- **Outbound-Only**: Webhooks cannot receive incoming Discord chat.
+1. [Minecraft Server Requirements](#minecraft-server-requirements)
+2. [Java Runtime Requirements](#java-runtime-requirements)
+3. [Discord Requirements by Integration Mode](#discord-requirements-by-integration-mode)
+   - [BOT Mode](#bot-mode)
+   - [WEBHOOK Mode](#webhook-mode)
+   - [HYBRID Mode](#hybrid-mode)
+4. [Network & Firewall Endpoints](#network--firewall-endpoints)
+5. [Optional Plugin Integrations](#optional-plugin-integrations)
+6. [Next Steps](#next-steps)
 
 ---
 
-## 3. Optional Compatibility Integrations (Soft Dependencies)
+## Minecraft Server Requirements
 
-MineBridge is a **100% standalone plugin**. None of the following plugins are mandatory. When installed, MineBridge activates fail-safe reflection adapters:
+MineBridge is compiled against the **Spigot API 1.20.6** and is fully verified on modern Paper and Purpur servers.
 
-| Plugin | Supported Version | Purpose in MineBridge |
-|---|---|---|
-| **LuckPerms** | 5.x | Context-aware player prefixes (`{prefix}`) and suffixes (`{suffix}`) with non-blocking cached lookups. |
-| **Vault** | 1.7+ | Fallback Chat and Permission provider resolution when LuckPerms is absent. |
-| **EssentialsX** | 2.x | Player nickname resolution via `{nickname}` and `{display_name}` with color code/tilde cleaning. |
-| **Multiverse-Core** | 4.x | World alias resolution (`{world_alias}`) and cross-world chat scoping. |
-| **PlaceholderAPI** | 2.x | Expansion of arbitrary `%...%` placeholders in administrator-configured templates. |
+| Server Platform | Version | Compatibility Status | Notes |
+|---|---|---|---|
+| **Paper** | `1.20.6` | **Tested & Recommended** | Takes full advantage of native `io.papermc.paper.event.player.AsyncChatEvent` and Adventure plain text component resolution. |
+| **Purpur** | `1.20.6` | **Tested & Supported** | Binary-compatible fork of Paper; fully supported. |
+| **Spigot** | `1.20.6` | **Supported (API Target)** | Operates using standard `org.bukkit.event.player.AsyncPlayerChatEvent`. |
+| **CraftBukkit** | Legacy | Untested | Modern Spigot API methods are required. |
+
+> [!IMPORTANT]
+> MineBridge is a standalone server plugin for Bukkit/Spigot/Paper servers. It does not require Fabric, Forge, or client-side mods.
+
+---
+
+## Java Runtime Requirements
+
+| Property | Requirement |
+|---|---|
+| **Java Version** | **Java 21 (LTS)** or newer |
+| **Tested JVMs** | Eclipse Temurin 21, OpenJDK 21, Oracle JDK 21 |
+| **Architecture** | x86_64 / arm64 |
+
+To check your Java version, execute:
+
+```bash
+java -version
+```
+
+If your server starts with an older Java version (e.g. Java 17 or Java 11), the server will fail to load MineBridge with an `UnsupportedClassVersionError` (class file version 65.0).
+
+---
+
+## Discord Requirements by Integration Mode
+
+The prerequisites depend on which integration mode you select in `config.yml`:
+
+### BOT Mode
+
+Requires a registered Discord Application with a Bot user:
+
+1. **Discord Bot Token**:
+   - Generated in the [Discord Developer Portal](https://discord.com/developers/applications).
+   - Can be placed directly in `config.yml` or set via `${MINEBRIDGE_BOT_TOKEN}`.
+2. **Channel ID**:
+   - 17–20 digit Snowflake ID of your primary Discord chat channel.
+3. **Privileged Gateway Intents**:
+   - **Message Content Intent**: Mandatory for the bot to read user chat in Discord and relay it into Minecraft.
+   - **Server Members Intent**: Recommended for member nickname and role resolution.
+4. **Bot Channel Permissions**:
+   - `View Channel`
+   - `Send Messages`
+   - `Embed Links`
+   - `Read Message History`
+
+### WEBHOOK Mode
+
+Lightweight outbound-only delivery without bot accounts:
+
+1. **Discord Webhook URL**:
+   - Generated in Discord via *Channel Settings* → *Integrations* → *Webhooks*.
+   - Format: `https://discord.com/api/webhooks/<id>/<token>` (or `discordapp.com`).
+2. **Bot Account**: Not required.
+3. **Gateway Intents**: Not required.
+4. **Channel Permissions**: Not required (managed by webhook creator).
+
+### HYBRID Mode
+
+Combines Webhook outbound chat with Bot inbound reception:
+
+1. **Discord Bot Token & Channel ID**:
+   - Required for inbound Discord → Minecraft chat relay and gateway events.
+2. **Discord Webhook URL**:
+   - Required for outbound Minecraft → Discord player chat with dynamic skin head avatars.
+3. **Gateway Intents**:
+   - **Message Content Intent** is mandatory for inbound chat relay.
+4. **Bot Channel Permissions**:
+   - `View Channel`, `Read Message History` (and `Send Messages`, `Embed Links` if `hybrid.event-delivery` is set to `BOT`).
+
+---
+
+## Network & Firewall Endpoints
+
+MineBridge requires outbound network access over port **443 (HTTPS / WSS)** to the following external domains:
+
+| Endpoint Domain | Protocol | Purpose | Required By |
+|---|---|---|---|
+| `discord.com` | HTTPS / REST | Webhook dispatch, Discord REST API | BOT, WEBHOOK, HYBRID |
+| `discordapp.com` | HTTPS / REST | Legacy Discord webhook endpoint alias | WEBHOOK, HYBRID |
+| `gateway.discord.gg` | WebSocket (WSS) | Real-time Discord gateway connection | BOT, HYBRID |
+| `mc-heads.net` | HTTPS / REST | Player skin head avatar resolution | WEBHOOK, HYBRID |
+| `api.modrinth.com` | HTTPS / REST | Startup release version check | Update Checker |
 
 > [!NOTE]
-> All optional hooks use isolated error handling (`HookUtil`). If any third-party plugin encounters an error or is uninstalled, MineBridge continues operating normally without crashing.
+> If outbound access to `api.modrinth.com` is blocked by a strict firewall, the update checker logs a non-fatal warning to console, but core plugin operations continue unaffected.
 
 ---
 
-## 4. Network Requirements
+## Optional Plugin Integrations
 
-- **Outbound HTTPS (Port 443)**:
-  - **Discord**: Outbound HTTPS connectivity to `discord.com` and `discordapp.com` is required for gateway connections, message sending, and webhooks.
-  - **Modrinth (Update Checker)**: Outbound HTTPS connectivity to `api.modrinth.com` is required if `update-checker.enabled: true`.
-- **Core Functionality Independence**: Core Minecraft operations, local commands, and event formatting never depend on external network connectivity. If Discord or Modrinth endpoints are unreachable, an error is logged and the server remains completely stable.
-- **Firewall Configuration**: Ensure hosting firewalls allow outbound HTTPS connections over TCP port 443.
+MineBridge includes native soft-dependency adapters for five popular plugins. **None of these are required.**
 
----
+| Integration | Supported Version | Purpose |
+|---|---|---|
+| **LuckPerms** | 5.x+ | Effective player prefixes (`{prefix}`) and suffixes (`{suffix}`) with context awareness. |
+| **Vault** | 1.7+ | Fallback Chat and Permission provider resolution when LuckPerms is absent. |
+| **EssentialsX** | 2.20+ | Player nicknames (`{nickname}`) and display names (`{display_name}`). |
+| **Multiverse-Core** | 4.x+ | World aliases (`{world_alias}`) and cross-world scoping. |
+| **PlaceholderAPI** | 2.11+ | Safe evaluation of arbitrary `%...%` placeholders in configured templates. |
 
-## 5. Security Best Practices
-
-- **Bot Tokens**: Never share or commit your bot token to public version control. In production environments, use the `MINEBRIDGE_BOT_TOKEN` environment variable.
-- **Webhook URLs**: Discord webhook URLs contain embedded authentication tokens. Treat them with the same secrecy as bot tokens.
-- **Secret Scrubbing**: MineBridge automatically scrubs bot tokens and webhook URLs in console logs, error diagnostics, and `/minebridge status` outputs.
+If any or all of these plugins are absent, MineBridge functions completely standalone with zero warnings and zero runtime overhead.
 
 ---
 
-## Related Guides
+## Next Steps
 
-- [Installation Guide](Installation)
-- [Configuration Guide](Configuration)
-- [Compatibility](Compatibility)
-- [Commands & Permissions](Commands-and-Permissions)
+- Follow the [Installation Guide](Installation) to install and configure MineBridge.
+- View [Configuration](Configuration) for details on modular YAML settings.
+
+---
+
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

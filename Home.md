@@ -1,65 +1,71 @@
-# MineBridge
+# Welcome to the MineBridge Wiki
 
-### Minecraft × Discord Integration (v1.3.1)
+[![GitHub Repository](https://img.shields.io/badge/GitHub-Aridro%2FMineBridge-blue?logo=github)](https://github.com/aridrochatterjee/MineBridge)
+[![Modrinth Download](https://img.shields.io/badge/Modrinth-MineBridge-00AF5C?logo=modrinth)](https://modrinth.com/plugin/minebridge)
+[![Version](https://img.shields.io/badge/Version-1.4.0-brightgreen)](https://github.com/aridrochatterjee/MineBridge/releases)
 
-Welcome to the official MineBridge documentation wiki. MineBridge is a lightweight, reliable, high-performance Minecraft-to-Discord integration plugin for Spigot and Paper servers. It seamlessly bridges in-game Minecraft chat and server events with your Discord community.
+Welcome to the official documentation for **MineBridge**, a high-performance, lightweight Minecraft–Discord integration plugin for Paper and Spigot servers.
 
----
-
-## ✨ Key Features in v1.3.1
-
-- **Dual Integration Modes**:
-  - **BOT Mode (Default)**: JDA-based bidirectional chat relay (Minecraft ↔ Discord) and rich Discord event embeds.
-  - **WEBHOOK Mode**: Lightweight, outbound-only delivery (Minecraft → Discord) via asynchronous HTTP webhooks without requiring a Discord bot application or gateway connection.
-- **Resilient Startup & Live Recovery**:
-  - Automatically creates a default `config.yml` on first startup if missing.
-  - Never disables the plugin on empty or unconfigured Discord tokens; Minecraft-side features and commands remain fully active while reporting `INVALID_CONFIGURATION`.
-  - Live recovery via `/minebridge reload` (`/mb reload`) connects Discord without restarting the server.
-- **Strict Global Chat Synchronization & Privacy Protection**:
-  - Synchronizes only genuine public global chat.
-  - Automatically filters private whispers (`/msg`, `/tell`, `/w`), faction, team, party, guild, staff, and local/proximity channels.
-  - Evaluates message recipients to fail closed on any private channel leaks.
-  - Natively binds to modern Paper `AsyncChatEvent` with sliding-window deduplication (`ChatDeduplicator`).
-- **Cross-World Chat Scoping**:
-  - Configure chat delivery scope across multi-world servers: `GLOBAL`, `PER_WORLD`, or `FILTERED` (whitelist).
-- **Five Optional Plugin Integrations**:
-  - **LuckPerms**: Context-aware player prefixes (`{prefix}`) and suffixes (`{suffix}`) with automatic formatting code stripping and non-blocking cached lookups.
-  - **Vault**: Compatibility fallback for alternative permission and chat plugins; resolves prefixes/suffixes when LuckPerms is absent.
-  - **EssentialsX**: Resolves player nicknames (`{nickname}`, `{display_name}`) while preserving identity integrity (`{player}` strictly returns the real account username).
-  - **Multiverse-Core**: Multi-world name resolution (`{world}`) and custom world aliases (`{world_alias}`).
-  - **PlaceholderAPI**: Safe expansion of arbitrary `%...%` placeholders evaluated strictly on trusted administrator templates (player chat messages are never evaluated, preventing placeholder injection).
-- **Modrinth Update Checker**:
-  - Automatically checks for newer stable MineBridge releases on Modrinth during startup and alerts console and administrators (`minebridge.admin`).
-- **Rich Event Embeds**:
-  - Configurable Discord embeds for player joins/leaves, first-time joins, categorized deaths, and advancements/challenges with custom embed footers (`{server}`).
+MineBridge connects your Minecraft server and Discord community with three distinct integration modes: **BOT Mode**, **WEBHOOK Mode**, and **HYBRID Mode**.
 
 ---
 
-## 📚 Documentation Index
+## What is MineBridge?
 
-| Section | Description |
+MineBridge bridges in-game Minecraft chat and server events with Discord channels. Engineered with a decoupled lifecycle, non-blocking asynchronous event handling, and defensive soft-dependency hooks, MineBridge operates seamlessly on standalone servers or heavily modified networks.
+
+### Key Highlights in v1.4.0
+
+- **Three Integration Modes**:
+  - **BOT Mode**: Bidirectional chat synchronization (Minecraft ↔ Discord) and outbound embed events using JDA 5.
+  - **WEBHOOK Mode**: Lightweight one-way outbound delivery (Minecraft → Discord) via asynchronous HTTP webhooks without requiring a bot account or gateway connection.
+  - **HYBRID Mode**: The best of both worlds. Outbound Minecraft chat is delivered via Webhooks with dynamic player skin heads and display names, while inbound Discord chat is received via the Discord Bot gateway.
+- **Modular 4-File Configuration**: Clean separation across `config.yml` (core settings), `messages.yml` (templates), `events.yml` (event routing & embeds), and `advanced.yml` (formatting & cross-world routing).
+- **Automated Legacy Migration**: Upgrading from single-file setups creates an idempotent safety backup in `plugins/MineBridge/backups/` and maps all 108 settings into the modular structure with zero data loss.
+- **Environment Variable Resolution**: Inline `${VAR_NAME}` and `${VAR_NAME:default}` syntax for sensitive bot tokens and webhook URLs. Values are held in memory only and never written back to disk or leaked in `/mb status`.
+- **DiscordSRV-Inspired Notification Redesign**:
+  - Compact author-style event embeds with single-line author identity, player skin head avatars, and event-specific accent colors.
+  - Complete elimination of redundant embed timestamps and default footers, keeping channel feeds clean and uncluttered while Discord handles native message timestamps.
+  - Dedicated embeds for JOIN, FIRST JOIN, LEAVE, DEATH, ADVANCEMENT, CHALLENGE, SERVER START, and SERVER STOP.
+- **Bidirectional Markdown Translation**: Translates Minecraft color and style codes (`&`, `§`, hex) into Discord Markdown (`**bold**`, `*italic*`, `__underline__`, `~~strike~~`, `||spoiler||`), and translates Discord Markdown into Minecraft chat codes. Raw `§` characters from Discord users are stripped to prevent color injection or rank spoofing.
+- **Skin Avatar Resolution (`SkinAvatarService`)**: Asynchronous player skin head resolution with bounded TTL caching (60m TTL, max 2000 entries) supporting `{uuid}` and `{player}`.
+- **Long Message Splitting (`WebhookMessageSplitter`)**: Automatically splits messages exceeding 2000 characters along natural line and word boundaries while preserving formatting across segments and protecting UTF-16 surrogate pairs (emojis).
+- **Strict Privacy & Global Chat Enforcement**: `ChatClassifier` filters out private messages (`/msg`, `/tell`), staff channels, party chat, and non-global messages.
+- **Five Optional Soft-Dependencies**: Native integration adapters for **LuckPerms**, **Vault**, **EssentialsX**, **Multiverse-Core**, and **PlaceholderAPI (PAPI)**.
+- **Live Recovery via `/mb reload`**: Live configuration candidate validation and service transitions without restarting the server.
+- **Modrinth Update Checker**: Non-blocking release checker that notifies online administrators (`minebridge.admin`) on startup and on join.
+
+---
+
+## Documentation Index
+
+| Guide | Description |
 |---|---|
-| [Introduction](Introduction) | Overview of MineBridge's architecture and design goals |
-| [Requirements](Requirements) | Java, server platform, Discord, and network prerequisites |
-| [Installation](Installation) | Step-by-step installation, first-time setup, and live recovery |
-| [Configuration](Configuration) | Complete configuration reference, cross-world chat, placeholders, and examples |
-| [Features](Features) | Comprehensive breakdown of all v1.3.1 systems and integrations |
-| [Commands & Permissions](Commands-and-Permissions) | Subcommands (`/mb`), mode-aware status reporting, and permission nodes |
-| [Compatibility](Compatibility) | Tested platforms, API targets, Paper Adventure support, and soft dependencies |
-| [Troubleshooting](Troubleshooting) | Common issues, connection states, privacy filters, and diagnostic steps |
-| [FAQ](FAQ) | Frequently asked questions regarding setup, performance, and security |
-| [Developer Guide](Developer-Guide) | Code architecture, build instructions, and testing guidelines |
-| [Building from Source](Building-from-Source) | Compiling the plugin from source using the Gradle wrapper |
-| [Contributing](Contributing) | Guidelines for contributing code, tests, and documentation |
+| [Introduction](Introduction) | Architectural overview, design philosophy, and core principles. |
+| [Installation](Installation) | Step-by-step setup guide for BOT, WEBHOOK, and HYBRID modes. |
+| [Requirements](Requirements) | Server software, Java runtime, Discord credentials, and network requirements. |
+| [Configuration](Configuration) | Complete reference for `config.yml`, `messages.yml`, `events.yml`, and `advanced.yml`. |
+| [Features](Features) | In-depth breakdown of chat modes, embeds, Markdown translation, and integrations. |
+| [Commands & Permissions](Commands-and-Permissions) | Command syntax, subcommands, permissions, and `/mb status` diagnostics. |
+| [Compatibility](Compatibility) | Platform matrix, verified server software, and soft-dependency hooks. |
+| [Troubleshooting](Troubleshooting) | Solutions for connection failures, rate limits, avatar resolution, and formatting issues. |
+| [Frequently Asked Questions](FAQ) | Common questions, security practices, and troubleshooting tips. |
+| [Developer Guide](Developer-Guide) | Subsystem architecture, JDA/OkHttp pipeline, and contribution standards. |
+| [Building from Source](Building-from-Source) | Instructions for compiling the plugin using Gradle. |
+| [Contributing](Contributing) | Guidelines for reporting issues and opening pull requests. |
 
 ---
 
-## 🔗 Project Links
+## Quick Start
 
-- [GitHub Repository](https://github.com/aridrochatterjee/Minebridge)
-- [GitHub Issues](https://github.com/aridrochatterjee/Minebridge/issues)
-- [Modrinth Project Page](https://modrinth.com/plugin/minebridge)
+1. Download `MineBridge-1.4.0.jar` from [Modrinth](https://modrinth.com/plugin/minebridge) or [GitHub Releases](https://github.com/aridrochatterjee/MineBridge/releases).
+2. Place the JAR in your server's `plugins/` directory and start the server.
+3. Open `plugins/MineBridge/config.yml` and choose your mode (`BOT`, `WEBHOOK`, or `HYBRID`).
+4. Enter your credentials (or set environment variables like `MINEBRIDGE_BOT_TOKEN`).
+5. Run `/minebridge reload` (or `/mb reload`) in-game or via console to start the integration immediately.
 
 ---
 
-*MineBridge — Connecting Minecraft communities with Discord.*
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

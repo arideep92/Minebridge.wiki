@@ -1,119 +1,111 @@
-# MineBridge Compatibility
+# Compatibility
 
-MineBridge is designed for **Minecraft Java Edition** servers running Bukkit-compatible server software.
-
-This page documents supported server platforms, Java requirements, API compatibility, and testing information for **MineBridge v1.3.1**.
+This document outlines the software compatibility, platform support, and third-party plugin integrations for MineBridge v1.4.0.
 
 ---
 
-## 1. Supported Server Platforms
+## Table of Contents
 
-| Server Platform | Compatibility | Status |
-|---|---|---|
-| **Paper** | Supported & Verified | Verified on Paper 1.20.6 with modern Adventure `AsyncChatEvent` support |
-| **Purpur** | Supported | Verified |
-| **Spigot** | API-compatible target (`1.20.6-R0.1-SNAPSHOT` / `api-version: '1.20'`) | Not independently verified on every release |
-
-### Platform Distinction
-
-- **Tested Platforms (Paper / Purpur)**: MineBridge is actively tested, built, and verified against Paper 1.20.6. On Paper servers, MineBridge dynamically activates `PaperChatBridge` to bind to Paper's modern asynchronous chat event (`io.papermc.paper.event.player.AsyncChatEvent`) with Adventure plain-text extraction and viewer audience inspection.
-- **API-Compatible Targets (Spigot)**: MineBridge targets the Spigot API `1.20.6-R0.1-SNAPSHOT` with `api-version: '1.20'`. On non-Paper Bukkit/Spigot servers, MineBridge uses standard `AsyncPlayerChatEvent`.
+1. [Minecraft Server Platform Matrix](#minecraft-server-platform-matrix)
+2. [Java Runtime Compatibility](#java-runtime-compatibility)
+3. [Discord API & Library Compatibility](#discord-api--library-compatibility)
+4. [Optional Plugin Integrations](#optional-plugin-integrations)
+   - [Deterministic Hook Precedence](#deterministic-hook-precedence)
+5. [Automated Test Suite Matrix](#automated-test-suite-matrix)
+6. [Next Steps](#next-steps)
 
 ---
 
-## 2. Java and System Requirements
+## Minecraft Server Platform Matrix
 
-| Component | Requirement |
-|---|---|
-| Java Runtime | **Java 21 or newer** |
-| Minecraft Edition | Minecraft: Java Edition |
-| Plugin API Version | Spigot API `1.20.6-R0.1-SNAPSHOT` (`api-version: '1.20'`) |
-| Plugin Version | **1.3.1** |
+MineBridge is compiled against **Spigot API 1.20.6-R0.1-SNAPSHOT** and is fully verified against Paper 1.20.6 and Purpur 1.20.6.
 
-Make sure your server environment runs Java 21 or newer before installing MineBridge.
-
----
-
-## 3. Integration Mode Compatibility
-
-MineBridge 1.3.1 provides two distinct integration architectures:
-
-### BOT Mode Compatibility
-- Requires a Discord bot application created via the [Discord Developer Portal](https://discord.com/developers/applications).
-- Requires a valid bot token (via `discord.bot-token` or `MINEBRIDGE_BOT_TOKEN`).
-- Requires **Message Content Intent** enabled under your application's Bot settings in Discord Developer Portal.
-- Requires a valid 17–20 digit Discord Snowflake text channel ID (`discord.channel-id`).
-- Requires bot channel permissions: `View Channels`, `Send Messages`, `Embed Links`, and `Read Message History`.
-- Backward compatible with existing BOT configurations from prior releases.
-
-### WEBHOOK Mode Compatibility
-- Requires a Discord webhook URL (`https://discord.com/api/webhooks/...` or `discordapp.com`).
-- Does **not** require a Discord bot account, bot token, or gateway connection.
-- Does **not** require privileged gateway intents.
-- Webhook mode is strictly outbound (Minecraft → Discord); it cannot receive Discord chat into Minecraft.
-
----
-
-## 4. Optional Plugin Compatibility (Soft Dependencies)
-
-MineBridge is a **100% standalone plugin** with zero mandatory dependencies. When popular plugins are present, MineBridge activates modular reflection adapters:
-
-| Plugin | Compatible Versions | Supported Placeholders | Notes |
+| Platform | Version | Status | Architectural Notes |
 |---|---|---|---|
-| **LuckPerms** | 5.x | `{prefix}`, `{suffix}` | Context-aware prefix and suffix lookups via `ContextManager.getQueryOptions(Player)`. Strips color codes and formatting. Precedes Vault. |
-| **Vault** | 1.7+ | `{prefix}`, `{suffix}` | Fallback for alternative permission/chat plugins. Independent resolution of `Chat` and `Permission` services via Bukkit `ServicesManager`. |
-| **EssentialsX** | 2.x | `{nickname}`, `{display_name}` | Nickname resolution with tilde/color stripping. `{player}` is strictly preserved as the genuine account name. Whispers/mutes excluded from Discord. |
-| **Multiverse-Core** | 4.x | `{world}`, `{world_alias}` | World alias resolution with fallback to Bukkit world name. Used by `chat.cross-world.mode`. |
-| **PlaceholderAPI** | 2.x | `%...%` | Expands placeholders on trusted administrator templates only. Player chat messages are never evaluated, preventing injection attacks. |
+| **Paper** | `1.20.6` | **Tested & Recommended** | Uses `PaperChatBridge` to bind dynamically to `io.papermc.paper.event.player.AsyncChatEvent` with Adventure plain text component extraction. |
+| **Purpur** | `1.20.6` | **Tested & Supported** | Fork of Paper; completely binary-compatible. |
+| **Spigot** | `1.20.6` | **Supported (API Target)** | Uses standard `org.bukkit.event.player.AsyncPlayerChatEvent`. |
+| **CraftBukkit** | Legacy | Untested | Requires modern Spigot API methods. |
+| **Forks (Folia, etc.)** | `1.20.6` | Experimental | MineBridge uses asynchronous threads for Discord I/O and standard Bukkit schedulers. |
 
 > [!NOTE]
-> All optional hooks use isolated error handling (`HookUtil`). If any third-party plugin fails, throws an exception, or is uninstalled, MineBridge catches the error and falls back safely without disabling itself or crashing the server.
+> MineBridge detects Paper at runtime via reflection. If Paper classes are present, it automatically uses Paper's modern Adventure chat pipeline. On standard Spigot servers, it falls back cleanly to Bukkit's chat events without throwing `ClassNotFoundException`.
 
 ---
 
-## 5. Tested Subsystems Matrix
+## Java Runtime Compatibility
 
-The following components and subsystems have been verified in the MineBridge 1.3.1 test suite:
+MineBridge requires **Java 21 (LTS)** or newer.
 
-| Component / Subsystem | Test Result | Verification Scope |
+| Java Version | Compatibility Status | Notes |
 |---|---|---|
-| Paper 1.20.6 Runtime | Tested | Verified on Java 21 |
-| Purpur Runtime | Tested | Verified |
-| BOT Mode Integration | Tested | Bidirectional chat and embeds via JDA 5.6.1 |
-| WEBHOOK Mode Integration | Tested | Outbound delivery via asynchronous OkHttp |
-| Rate-Limiting & 429 Backoff | Tested | Exponential backoff and `Retry-After` parsing |
-| LuckPerms Prefix & Suffix | Tested | Native context-aware cached lookup and fallback |
-| Vault Hook | Tested | Independent Chat and Permission provider fallback |
-| EssentialsX Nicknames | Tested | Nickname resolution and account name protection |
-| Multiverse-Core Hook | Tested | World alias resolution and fallback |
-| PlaceholderAPI Hook | Tested | Template evaluation and message injection prevention |
-| Cross-World Chat Scoping | Tested | `GLOBAL`, `PER_WORLD`, and `FILTERED` modes |
-| Strict Chat Classifier | Tested | Multi-stage recipient verification and privacy filtering |
-| Chat Deduplicator | Tested | Sliding-window duplicate suppression |
-| Paper Modern Chat Bridge | Tested | Dynamic binding to Paper `AsyncChatEvent` |
-| In-Place Configuration Reload | Tested | `/mb reload` service transition and recovery |
-| First-Time Startup Handling | Tested | Default config creation and non-disabling startup |
+| **Java 21 (LTS)** | **Primary Target** | Compiled with `--release 21`. Recommended for production servers. |
+| **Java 22+** | **Compatible** | Forward-compatible with newer standard Java releases. |
+| **Java 17 or older** | **Incompatible** | Will fail to load on startup with `UnsupportedClassVersionError` (class file version 65.0). |
 
 ---
 
-## 6. Reporting Compatibility Issues
+## Discord API & Library Compatibility
 
-If you encounter compatibility issues, please report them on [GitHub Issues](https://github.com/aridrochatterjee/Minebridge/issues) and include:
+MineBridge bundles fully shaded and relocated dependencies under `com.minebridge.libs.*` to prevent classpath collisions with other plugins:
 
-1. Minecraft server version and build number.
-2. Server software (Paper, Purpur, or Spigot).
-3. Java version (`java -version`).
-4. MineBridge version (1.3.1).
-5. Active integration mode (`BOT` or `WEBHOOK`).
-6. Installed plugins (`/plugins`).
-7. Relevant console logs or stack traces (ensure bot tokens and webhook URLs are masked).
+| Library | Bundled Version | Purpose | Relocated Package |
+|---|---|---|---|
+| **JDA (Java Discord API)** | `5.6.1` | Discord Gateway connection, inbound chat, and bot embeds | `com.minebridge.libs.jda` |
+| **OkHttp** | `4.12.0` | Asynchronous HTTP webhook deliveries and Modrinth API calls | `com.minebridge.libs.okhttp3` |
+| **Okio** | `3.6.0` | High-performance I/O for OkHttp | `com.minebridge.libs.okio` |
+| **Jackson Databind** | `2.15.2` | High-speed JSON serialization for JDA and Discord payloads | `com.minebridge.libs.jackson` |
 
 ---
 
-## Related Documentation
+## Optional Plugin Integrations
 
-- [Requirements](Requirements)
-- [Installation Guide](Installation)
-- [Configuration Guide](Configuration)
-- [Features](Features)
-- [Commands & Permissions](Commands-and-Permissions)
+All five integrations are declared as soft-dependencies (`softdepend` in `plugin.yml`). MineBridge uses safe reflection adapters via `HookUtil`:
+
+| Plugin | Supported Versions | Key Functionality | Fallback Behavior When Absent |
+|---|---|---|---|
+| **LuckPerms** | `5.x+` | Context-aware group prefixes (`{prefix}`) and suffixes (`{suffix}`). | Falls back to Vault Chat or empty strings `""`. |
+| **Vault** | `1.7+` | Fallback chat prefix/suffix resolution via `net.milkbowl.vault.chat.Chat`. | Resolves prefix/suffix to empty strings `""`. |
+| **EssentialsX** | `2.20+` | Nickname resolution (`{nickname}`, `{display_name}`). Suppresses whispers (`/msg`). | Falls back to Bukkit display name and real account name. |
+| **Multiverse-Core** | `4.x+` | Custom world aliases (`{world_alias}`). | Falls back to Bukkit world name (`{world}`). |
+| **PlaceholderAPI** | `2.11+` | Arbitrary `%...%` placeholders in administrator configuration templates. | Leaves `%...%` tokens unparsed or skips fast-path if `%` is absent. |
+
+### Deterministic Hook Precedence
+When multiple plugins are installed:
+1. **Prefix / Suffix**: `LuckPerms` > `Vault` > None (avoids duplicate prefixes).
+2. **Nicknames**: `EssentialsX` > `Player.getDisplayName()` > `Player.getName()`.
+3. **World Identity**: `Multiverse-Core` (`{world_alias}`) > `World.getName()` (`{world}`).
+
+---
+
+## Automated Test Suite Matrix
+
+MineBridge v1.4.0 is validated through automated JUnit 5 test suites covering all architectural layers:
+
+| Test Suite | Coverage Area |
+|---|---|
+| `LifecycleManagerTest` | Decoupled startup, live recovery from `INVALID_CONFIGURATION`, all 9 reload mode transitions (`BOT`, `WEBHOOK`, `HYBRID`). |
+| `ConfigManagerTest` | Modular candidate loading, validation rules, environment variable expansion `${VAR}`, and backup creation. |
+| `MinecraftToDiscordFormatterTest` | Translation of `&`/`§` codes (bold, italic, underline, strike, obfuscated) into Discord Markdown. |
+| `DiscordToMinecraftFormatterTest` | Translation of Discord Markdown into Minecraft `§` codes, stripping raw `§` characters, URL normalization. |
+| `SkinAvatarServiceTest` | Bounded TTL caching, non-blocking resolution, fallback to Steve avatar. |
+| `WebhookMessageSplitterTest` | 2000-character message chunking, style preservation across segments, UTF-16 surrogate pair protection. |
+| `ChatClassifierTest` | Strict global-chat enforcement, command exclusion, whisper suppression, NPC filtering, and audience verification. |
+| `ChatDeduplicatorTest` | Sliding 2-second time window cache preventing duplicate relays across dual pipelines. |
+| `DiscordEmbedFactoryTest` | Minimalist author-style embeds, subtle colors, zero default timestamps, zero default footers. |
+| `WebhookServiceTest` | Asynchronous OkHttp delivery, HTTP 429 exponential backoff, bounded queue metrics. |
+| `UpdateCheckerTest` | Semantic version parsing, Modrinth API v2 integration, non-blocking notification delivery. |
+
+---
+
+## Next Steps
+
+- Consult the [Installation Guide](Installation) to configure your server.
+- Review [Commands & Permissions](Commands-and-Permissions) for available commands.
+- View [Troubleshooting](Troubleshooting) if you experience issues.
+
+---
+
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

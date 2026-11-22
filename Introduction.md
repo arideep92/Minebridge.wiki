@@ -1,56 +1,166 @@
 # Introduction
 
-## What is MineBridge?
+MineBridge is an enterprise-grade Minecraft-to-Discord bridge plugin designed for modern Paper, Purpur, and Spigot servers running **Java 21**.
 
-MineBridge is a lightweight, reliable Minecraft server plugin designed to integrate Minecraft servers with Discord. It provides seamless chat synchronization and structured event notifications to keep your Discord community connected with in-game activity.
-
-Starting in version 1.3.0 and refined in version 1.3.1, MineBridge supports two distinct integration architectures: **BOT Mode** (bidirectional relay via JDA 5) and **WEBHOOK Mode** (outbound HTTP webhooks via OkHttp).
+It synchronizes in-game chat, player connections, deaths, advancement completions, and server lifecycle events with Discord text channels while enforcing strict privacy boundaries.
 
 ---
 
-## Why MineBridge?
+## Table of Contents
 
-Many Discord integration plugins are heavy, tightly coupled, or prone to crashing the server when credentials are misconfigured. MineBridge was engineered from the ground up with a focus on reliability, security, and administrative simplicity:
-
-- **Decoupled Startup Architecture**: If Discord credentials are empty or temporarily unavailable, MineBridge **never** disables itself or halts the server. Minecraft-side features and administrative commands stay fully operational. Administrators can configure credentials and run `/mb reload` to connect Discord on the fly.
-- **Strict Privacy Guarantees**: A multi-stage chat classifier ensures that private whispers (`/msg`), staff chat, faction channels, party chat, and local proximity messages are strictly excluded from Discord.
-- **100% Standalone with Modular Integrations**: MineBridge carries zero mandatory dependencies. When popular plugins (LuckPerms, Vault, EssentialsX, Multiverse-Core, PlaceholderAPI) are present, it activates modular runtime adapters with graceful fallbacks.
-- **Memory & Rate-Limit Protection**: Bounded FIFO queues and automatic Discord HTTP 429 backoff handling protect your server's memory and prevent Discord API bans during high-traffic spikes.
-
----
-
-## Core Subsystems
-
-### 1. Dual Integration Modes
-- **BOT Mode**: Bidirectional Minecraft ↔ Discord chat relay, command-driven status diagnostics, and rich event embeds powered by JDA 5.
-- **WEBHOOK Mode**: Outbound-only Minecraft → Discord delivery using asynchronous HTTP webhooks. Requires no Discord bot application, bot token, or privileged gateway intents.
-
-### 2. Player Activity & Event Announcements
-- **Player Connections**: Join, leave, and first-time player welcome embeds.
-- **Death Messages**: Fine-grained death classification across 10 categories (player kills, mob kills, fall, lava, void, explosions, environmental, etc.) with custom Minecraft chat broadcasting and Discord embeds.
-- **Advancements & Challenges**: Tier-aware announcements for story advancements and challenge completions.
-
-### 3. Cross-World Scoping & Privacy Filtering
-- Configurable chat modes: `GLOBAL`, `PER_WORLD`, and `FILTERED`.
-- Recipient audience verification and message deduplication sliding windows (`ChatDeduplicator`).
-
-### 4. Modular Soft Dependencies
-- **LuckPerms**: Context-aware prefix (`{prefix}`) and suffix (`{suffix}`) resolution.
-- **Vault**: Compatibility fallback for alternative permission and chat managers.
-- **EssentialsX**: Player nicknames (`{nickname}`) with account username spoof protection (`{player}`).
-- **Multiverse-Core**: Custom world aliases (`{world_alias}`) and world names (`{world}`).
-- **PlaceholderAPI**: Administrator template placeholder expansion with strict injection prevention.
+1. [Design Philosophy](#design-philosophy)
+2. [Three Integration Modes](#three-integration-modes)
+3. [Architecture Overview](#architecture-overview)
+4. [Modular Configuration Architecture](#modular-configuration-architecture)
+5. [Strict Privacy & Identity Protection](#strict-privacy--identity-protection)
+6. [Defensive Soft-Dependency Architecture](#defensive-soft-dependency-architecture)
+7. [Next Steps](#next-steps)
 
 ---
 
-## Project Philosophy
+## Design Philosophy
 
-1. **Lightweight & Fast**: Non-blocking asynchronous I/O; no third-party library shading bloat; zero impact on main-thread server ticks.
-2. **Fail-Safe Operation**: Third-party plugin exceptions or network drops are caught and contained; MineBridge never crashes your server.
-3. **Privacy First**: Sensitive credentials are automatically masked; private player messages never leak to Discord.
+MineBridge is built upon five foundational architectural principles:
+
+1. **Non-Blocking Asynchronous Concurrency**:
+   Network I/O, Discord gateway handshakes, HTTP webhook transmissions, and skin avatar lookups never execute on the Minecraft main server thread. Chat messages and server tick loops remain entirely decoupled.
+
+2. **Decoupled Startup & Resilient Lifecycle**:
+   If credentials are missing or invalid on initial startup, MineBridge **never** unloads itself or crashes the server. In-game commands (`/mb`), listeners, and metadata hooks remain fully operational in the non-fatal `INVALID_CONFIGURATION` state, allowing administrators to configure the plugin and recover live via `/mb reload`.
+
+3. **Directional Transport Independence**:
+   Outbound delivery and inbound reception operate as isolated components. In HYBRID mode, outbound webhook delivery continues uninterrupted if the Discord bot gateway reconnects; inbound chat relay continues uninterrupted if webhooks encounter rate limits.
+
+4. **Strict Global Privacy by Default**:
+   MineBridge guarantees that private whispers (`/msg`, `/tell`), staff channels, party chats, and local proximity conversations never leak to Discord. The `ChatClassifier` engine inspects audience viewer lists and fails closed whenever classification is ambiguous.
+
+5. **Defensive Soft-Dependency Isolation**:
+   Integrations with LuckPerms, Vault, EssentialsX, Multiverse-Core, and PlaceholderAPI are completely optional. All hooks use safe reflection adapters that degrade gracefully if target plugins are absent or throw exceptions.
 
 ---
 
-**Next Steps:**
-- Review the [Requirements](Requirements) to ensure your server environment is ready.
-- Follow the [Installation Guide](Installation) to install and configure MineBridge.
+## Three Integration Modes
+
+MineBridge v1.4.0 supports three distinct integration modes configured via `discord.mode` in `config.yml`:
+
+```
+                  Which Integration Mode Do You Need?
+                                   │
+         ┌─────────────────────────┼─────────────────────────┐
+         ▼                         ▼                         ▼
+     BOT Mode                WEBHOOK Mode               HYBRID Mode
+ • Bidirectional chat      • Outbound only (MC → Disc) • Best of both worlds
+ • JDA Gateway connection  • Fast HTTP delivery        • Webhook outbound chat
+ • Channel text embeds     • No bot account needed     • Bot inbound chat
+ • Needs Bot Token & ID    • Just a Webhook URL        • Player skin head avatars
+ • Needs Message Content   • Lightweight worker        • Single event path
+```
+
+| Feature / Capability | BOT Mode | WEBHOOK Mode | HYBRID Mode |
+|---|---|---|---|
+| **Minecraft → Discord Chat** | Bot gateway relay | Webhook delivery | **Webhook delivery** (dynamic player avatars) |
+| **Discord → Minecraft Chat** | Bot gateway listener | Unsupported (one-way) | **Bot gateway listener** |
+| **Event Notifications** | Bot channel embeds | Webhook embeds | **Configurable single path** (`WEBHOOK` or `BOT`) |
+| **Discord Bot Required** | Yes (Token + Intents) | No | Yes (Token + Intents) |
+| **Discord Webhook Required** | No | Yes (Webhook URL) | Yes (Webhook URL) |
+| **Player Identity on Discord** | Single bot identity | Dynamic player avatar | **Dynamic player avatar** |
+| **Discord Attachments in MC** | Yes (`[image.png]`) | Unsupported | Yes (`[image.png]`) |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    subgraph Minecraft Server
+        PC[Paper AsyncChatEvent] --> PCB[PaperChatBridge]
+        BC[Bukkit AsyncPlayerChatEvent] --> CL[ChatListener]
+        PCB --> CL
+        CL --> CC[ChatClassifier]
+        CC -->|Pass| CD[ChatDeduplicator]
+        CC -->|Drop| Drop[Discard Private / Non-Global]
+        CD -->|Unique| CMS[ChatMetadataService]
+        CMS -->|Resolve Prefixes / Nicknames| LM[LifecycleManager]
+    end
+
+    subgraph Dispatch Pipeline
+        LM -->|BOT Mode| DS[DiscordService / JDA]
+        LM -->|WEBHOOK Mode| WS[WebhookService / OkHttp]
+        LM -->|HYBRID Mode| HY[Directional Router]
+        HY -->|Outbound Chat & Events| WS
+        HY -->|Inbound Chat| DS
+    end
+
+    subgraph Discord
+        DS -->|Gateway / REST| DC[Discord Channel]
+        WS -->|HTTPS Webhook| DC
+        DC -->|User Chat| DS
+    end
+```
+
+---
+
+## Modular Configuration Architecture
+
+MineBridge v1.4.0 organizes configuration across four specialized YAML files in `plugins/MineBridge/`:
+
+- **`config.yml`**: Core settings, mode selection (`BOT`, `WEBHOOK`, `HYBRID`), connection credentials, master feature toggles, and server name.
+- **`messages.yml`**: User-facing message templates for chat relay, player joins/leaves, server status, player lists, deaths, and advancements.
+- **`events.yml`**: Event notification routing, channel overrides, minimalistic embed styling, and category filters.
+- **`advanced.yml`**: Advanced settings including cross-world chat routing (`chat-routing.cross-world`), bidirectional Markdown translation toggles, webhook identity, hybrid event delivery transport, and embed footers.
+
+### Environment Variable Expansion
+
+All sensitive credentials and channel IDs support runtime environment variable expansion:
+```yaml
+discord:
+  bot-token: "${MINEBRIDGE_BOT_TOKEN}"
+  channel-id: "${MINEBRIDGE_CHANNEL_ID}"
+  webhook:
+    url: "${DISCORD_WEBHOOK_URL}"
+```
+Resolved values are held in memory only and are never written to disk or logged.
+
+### Automated Legacy Migration
+
+Servers upgrading from single-file setups are automatically detected. A timestamped safety backup is created in `plugins/MineBridge/backups/`, and all 108 legacy settings are seamlessly mapped into the 4 modular files with zero data loss.
+
+---
+
+## Strict Privacy & Identity Protection
+
+1. **Anti-Spoofing Identity**:
+   The `{player}` placeholder **strictly** resolves to the real Minecraft account username (`player.getName()`). Nicknames (`{nickname}`) and display names (`{display_name}`) are provided separately to ensure Discord logs and moderation are never deceived by player nick changes.
+
+2. **Placeholder Injection Defense**:
+   PlaceholderAPI (`%...%`) expansion is **strictly evaluated on administrator configuration templates** before message insertion. User chat content (`{message}`) is never evaluated by PlaceholderAPI, preventing arbitrary variable execution or information leakage.
+
+3. **Markdown Security**:
+   Discord-to-Minecraft formatting strips raw `§` section signs from Discord messages, preventing unauthorized color injection or fake admin rank spoofing in-game. User chat to Discord escapes user-supplied Markdown and defuses `@everyone` and `@here` mass mentions.
+
+---
+
+## Defensive Soft-Dependency Architecture
+
+MineBridge declares five optional soft-dependencies:
+- **LuckPerms**: Context-aware group prefixes (`{prefix}`) and suffixes (`{suffix}`).
+- **Vault**: Compatibility fallback for permissions and chat formatting.
+- **EssentialsX**: Player nicknames (`{nickname}`) and display names (`{display_name}`).
+- **Multiverse-Core**: Multi-world identifiers (`{world}`) and aliases (`{world_alias}`).
+- **PlaceholderAPI**: Administrator template expansion for server metrics.
+
+If none of these plugins are installed, MineBridge functions completely standalone with zero warnings and zero runtime overhead.
+
+---
+
+## Next Steps
+
+- Proceed to the [Installation Guide](Installation) to configure your integration mode.
+- Consult the [Configuration Reference](Configuration) for all modular YAML settings.
+- Review [Features](Features) for in-depth technical details on Markdown translation and embeds.
+
+---
+
+**MineBridge Documentation**  
+Minecraft × Discord Integration  
+[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
