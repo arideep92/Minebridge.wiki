@@ -17,7 +17,7 @@ Thank you for your interest in contributing to MineBridge! We welcome bug fixes,
 
 ## How to Contribute
 
-1. Fork the [MineBridge GitHub repository](https://github.com/aridrochatterjee/MineBridge).
+1. Fork the [MineBridge GitHub repository](https://github.com/arideep92/Minebridge).
 2. Clone your fork locally:
    ```bash
    git clone https://github.com/YOUR_USERNAME/MineBridge.git
@@ -82,7 +82,7 @@ When creating a Pull Request:
 ## Reporting Bugs & Suggestions
 
 ### Found a Bug?
-Open an issue on the [MineBridge GitHub Issues page](https://github.com/aridrochatterjee/MineBridge/issues). Please include:
+Open an issue on the [MineBridge GitHub Issues page](https://github.com/arideep92/Minebridge/issues). Please include:
 - MineBridge version (`/version MineBridge`)
 - Minecraft server platform and version (e.g. Paper 1.20.6 build 148)
 - Java runtime version (`java -version`)
@@ -90,7 +90,7 @@ Open an issue on the [MineBridge GitHub Issues page](https://github.com/aridroch
 - Steps to reproduce the issue
 
 ### Have a Feature Idea?
-Open a feature request on [GitHub Issues](https://github.com/aridrochatterjee/MineBridge/issues) describing:
+Open a feature request on [GitHub Issues](https://github.com/arideep92/Minebridge/issues) describing:
 - The proposed functionality
 - The problem it solves or workflow it improves
 - Suggested configuration options or command interface
@@ -101,10 +101,10 @@ Open a feature request on [GitHub Issues](https://github.com/aridrochatterjee/Mi
 
 - [Developer Guide](Developer-Guide)
 - [Building from Source](Building-from-Source)
-- [GitHub Repository](https://github.com/aridrochatterjee/MineBridge)
+- [GitHub Repository](https://github.com/arideep92/Minebridge)
 
 ---
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

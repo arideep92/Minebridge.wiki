@@ -23,5 +23,5 @@
 
 ---
 
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge)  
+[GitHub Repository](https://github.com/arideep92/Minebridge)  
 [Modrinth Page](https://modrinth.com/plugin/minebridge)

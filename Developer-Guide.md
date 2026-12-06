@@ -1,6 +1,6 @@
 # Developer Guide
 
-Welcome to the MineBridge Developer Guide! This document details the software architecture, subsystem pipelines, build configuration, and development standards for MineBridge v1.4.0.
+Welcome to the MineBridge Developer Guide! This document details the software architecture, subsystem pipelines, build configuration, and development standards for MineBridge v1.4.3.
 
 ---
 
@@ -14,7 +14,7 @@ Welcome to the MineBridge Developer Guide! This document details the software ar
    - [3.3 Bidirectional Chat & Markdown Formatting Engine](#33-bidirectional-chat--markdown-formatting-engine)
    - [3.4 Skin Avatar Resolution Service (SkinAvatarService)](#34-skin-avatar-resolution-service-skinavatarservice)
    - [3.5 Long Webhook Message Splitting (WebhookMessageSplitter)](#35-long-webhook-message-splitting-webhookmessagesplitter)
-   - [3.6 DiscordSRV-Inspired Embed Redesign (DiscordEmbedFactory)](#36-discordsrv-inspired-embed-redesign-discordembedfactory)
+   - [3.6 Event Embed Architecture (DiscordEmbedFactory)](#36-event-embed-architecture-discordembedfactory)
    - [3.7 ChatClassifier & Privacy Filtering](#37-chatclassifier--privacy-filtering)
    - [3.8 ChatDeduplicator](#38-chatdeduplicator)
    - [3.9 ChatMetadataService & Hook Architecture](#39-chatmetadataservice--hook-architecture)
@@ -37,9 +37,9 @@ MineBridge is an open-source Minecraft server plugin providing three supported i
 
 - **Java**: Java 21 (LTS) — utilizing modern Java records, pattern matching, and switch expressions.
 - **Minecraft Server API**: Spigot API 1.20.6 / Paper 1.20.6 (`EventPriority.MONITOR`).
-- **Discord Gateway & API**: JDA (Java Discord API) 5.6.1 (shaded & relocated under `com.minebridge.libs.jda`).
+- **Discord Gateway & API**: JDA (Java Discord API) 5.6.1 (shaded & relocated under `com.minebridge.libs.jda`, with SLF4J relocated under `com.minebridge.libs.slf4j`).
 - **HTTP Client**: OkHttp 4.12.0 (shaded & relocated under `com.minebridge.libs.okhttp3`).
-- **Build System**: Gradle 8.3+ with `com.gradleup.shadow` 8.3.6.
+- **Build System**: Gradle 8.14.6 wrapper with `com.gradleup.shadow` 8.3.6.
 - **Testing**: JUnit 5 (JUnit Jupiter 6.1.3 engine), Mockito 5.
 
 ---
@@ -90,28 +90,27 @@ flowchart TD
 - **`DiscordToMinecraftFormatter`**: Translates Discord Markdown into Minecraft `§` codes (`§l`, `§o`, `§n`, `§m`, `§7`). Strips raw `§` characters to prevent unauthorized color injection or rank spoofing.
 
 ### 3.4 Skin Avatar Resolution Service (`SkinAvatarService`)
-- Resolves player skin head avatars from `https://mc-heads.net/avatar/{uuid}/100`.
-- Thread-safe, non-blocking `ConcurrentHashMap` TTL cache (default TTL: 60 minutes, max 2000 entries).
-- Automatically clears entries on player quit and `/mb reload`. Gracefully falls back to `"Steve"`.
+- Resolves player skin head avatars by player name (`https://mc-heads.net/avatar/{player}/100` by default for online and cracked/offline compatibility) or `{uuid}` templates (`https://crafatar.com/avatars/{uuid}?overlay`).
+- Thread-safe, non-blocking `ConcurrentHashMap` TTL cache keyed by `CacheKey(uuid, playerName, template, serverName)` (default TTL: 60 minutes, max 2000 entries).
+- Automatically clears entries on player quit and service shutdown, falling back safely to the configured server webhook avatar (`""` for unresolved templates) if lookup fails.
 
 ### 3.5 Long Webhook Message Splitting (`WebhookMessageSplitter`)
 - Splits outbound messages exceeding 2000 characters into valid segments (`<= 2000` chars).
 - Detects natural newline and word boundaries.
 - Preserves UTF-16 surrogate pairs (emojis) and propagates open styling tags across segment boundaries.
 
-### 3.6 DiscordSRV-Inspired Embed Redesign (`DiscordEmbedFactory`)
-- Replaces heavy cards with compact author-style embeds featuring a single-line author header and player skin head avatar (`https://mc-heads.net/avatar/{player}/64`).
-- Completely eliminates redundant embed timestamps (`setTimestamp()`) and default footers (`DEFAULT_FOOTER = ""`).
+### 3.6 Event Embed Architecture (`DiscordEmbedFactory`)
+- Builds classic card embeds (`Player` / `Status` fields, timestamps, `DEFAULT_FOOTER = "MineBridge | Minecraft Events"`) for `PLAYER JOINED`, `WELCOME TO THE SERVER`, and `PLAYER LEFT`, alongside compact DiscordSRV-style embeds for deaths, advancements, challenges, and server online/offline events.
 - Event-specific colors: Join (`#43B581`), First Join (`#FAA61A`), Leave (`#EF5350`), Death (`#E74C3C`), Advancement (`#3498DB`), Challenge (`#F1C40F`), Server Online (`#43B581`), Server Offline (`#EF5350`).
 
 ### 3.7 ChatClassifier & Privacy Filtering
-`com.minebridge.classifier.ChatClassifier` enforces strict privacy boundaries:
+`com.minebridge.listener.ChatClassifier` enforces strict privacy boundaries:
 - Discards whisper commands (`/msg`, `/tell`, `/w`, `/r`).
 - Rejects tagged channel prefixes (`[Party]`, `[Staff]`, `[Local]`, `[Faction]`, etc.).
-- Verifies audience viewers against `chat-routing.cross-world.mode` (`GLOBAL`, `PER_WORLD`, `FILTERED`).
+- Verifies audience viewers against `chat-routing.cross-world.mode` (`GLOBAL`, `PER_WORLD`, `FILTERED`); both Bukkit `AsyncPlayerChatEvent` and Paper `AsyncChatEvent` (`PaperChatBridge`) are marshaled onto the Bukkit main thread via `ChatListener.dispatchOnMainThread(...)` before accessing server/plugin APIs.
 
 ### 3.8 ChatDeduplicator
-`com.minebridge.chat.ChatDeduplicator` maintains a thread-safe sliding 2.0-second time-window cache keyed by `(PlayerUUID, MessageContent)`, preventing duplicate relays across Paper's dual pipelines.
+`com.minebridge.listener.ChatDeduplicator` maintains a thread-safe sliding 2.0-second time-window cache keyed by `(PlayerUUID, MessageContent)`, preventing duplicate relays across Paper's dual pipelines.
 
 ### 3.9 ChatMetadataService & Hook Architecture
 `com.minebridge.hook.ChatMetadataService` unifies all five optional integrations:
@@ -139,7 +138,7 @@ Asynchronously queries Modrinth API v2 on startup, comparing semantic versions a
 ### Cloning the Repository
 
 ```bash
-git clone https://github.com/aridrochatterjee/MineBridge.git
+git clone https://github.com/arideep92/Minebridge.git
 cd MineBridge
 ```
 
@@ -161,7 +160,7 @@ gradlew.bat shadowJar
 
 The compiled shaded JAR is output to:
 ```text
-build/libs/MineBridge-1.4.0.jar
+build/libs/MineBridge-1.4.3.jar
 ```
 
 ### Running Test Suites
@@ -190,8 +189,8 @@ Generate test coverage reports:
 
 ## Useful Links
 
-- [GitHub Repository](https://github.com/aridrochatterjee/MineBridge)
-- [GitHub Issues](https://github.com/aridrochatterjee/MineBridge/issues)
+- [GitHub Repository](https://github.com/arideep92/Minebridge)
+- [GitHub Issues](https://github.com/arideep92/Minebridge/issues)
 - [Modrinth Project](https://modrinth.com/plugin/minebridge)
 - [PaperMC Documentation](https://docs.papermc.io/)
 - [JDA Documentation](https://jda.wiki/)
@@ -200,4 +199,4 @@ Generate test coverage reports:
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

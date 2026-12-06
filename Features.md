@@ -1,6 +1,6 @@
 # Features
 
-MineBridge v1.4.0 delivers a modern, high-performance bridge between Minecraft and Discord with three supported integration modes, modular configuration, DiscordSRV-inspired minimalistic embeds, bidirectional Markdown translation, and strict privacy filtering.
+MineBridge v1.4.3 delivers a modern, high-performance bridge between Minecraft and Discord with three supported integration modes, modular configuration, configurable bot presence, DiscordSRV-inspired & classic lifecycle embeds, bidirectional Markdown translation, and strict privacy filtering.
 
 ---
 
@@ -11,9 +11,10 @@ MineBridge v1.4.0 delivers a modern, high-performance bridge between Minecraft a
    - [WEBHOOK Mode](#webhook-mode)
    - [HYBRID Mode](#hybrid-mode)
    - [Transport Architecture Matrix](#transport-architecture-matrix)
-2. [DiscordSRV-Inspired Notification Redesign](#2-discordsrv-inspired-notification-redesign)
-   - [Compact Author-Style Event Embeds](#compact-author-style-event-embeds)
-   - [Complete Elimination of Redundant Timestamps & Footers](#complete-elimination-of-redundant-timestamps--footers)
+   - [Configurable Discord Bot Presence & Activity](#configurable-discord-bot-presence--activity)
+2. [Event Notification Embeds](#2-event-notification-embeds)
+   - [Lifecycle Card Embeds vs. Compact Embeds](#lifecycle-card-embeds-vs-compact-embeds)
+   - [Timestamps & Footers](#timestamps--footers)
    - [Event Types & Accent Color Palette](#event-types--accent-color-palette)
    - [Server Lifecycle Notifications (ONLINE / OFFLINE)](#server-lifecycle-notifications-online--offline)
 3. [Chat Synchronization & Formatting Engine](#3-chat-synchronization--formatting-engine)
@@ -53,7 +54,7 @@ MineBridge supports three distinct integration modes configured via `discord.mod
 - **Overview**: Delivers messages and rich embeds using Discord's asynchronous HTTP webhooks via OkHttp.
 - **Direction**: **Outbound-only** (Minecraft → Discord).
 - **Lightweight**: Zero gateway connections, zero WebSocket threads, zero bot accounts required.
-- **Dynamic Identity**: Renders messages with dynamic player usernames (`{prefix}{player}`) and player skin head avatars (`https://mc-heads.net/avatar/{uuid}/100`).
+- **Dynamic Identity**: Renders messages with dynamic player usernames (`{prefix}{player}`) and player skin head avatars (`https://mc-heads.net/avatar/{player}/100` by default, compatible with both online and cracked/offline servers).
 - **Requirements**: Discord Webhook URL.
 
 ### HYBRID Mode
@@ -79,24 +80,30 @@ MineBridge supports three distinct integration modes configured via `discord.mod
 | **Discord Attachments in MC** | Yes (`[image.png]`) | Unsupported | **Yes** (`[image.png]`) |
 | **Failure Isolation** | Gateway dependent | HTTP worker only | **Decoupled independent workers** |
 
+### Configurable Discord Bot Presence & Activity
+
+In **BOT** and **HYBRID** modes, MineBridge supports full bot presence customization via `bot-presence` in `advanced.yml`:
+- **Status (`status`)**: `online`, `idle`, `dnd`, `invisible`, or `offline`.
+- **Activity (`activity`)**: `playing`, `watching`, `listening`, `competing`, `streaming` (requires `stream-url`), or `none`.
+- **Dynamic Placeholders (`text`)**: Supports `%online%`, `%max%`, and `%server%` (up to 128 characters). Player-count placeholders refresh once per minute automatically.
+
 ---
 
-## 2. DiscordSRV-Inspired Notification Redesign
+## 2. Event Notification Embeds
 
-### Compact Author-Style Event Embeds
+### Lifecycle Card Embeds vs. Compact Embeds
 
-MineBridge v1.4.0 completely redesigns all Discord event notifications (~60–70% vertical height reduction). Instead of heavy, oversized embed cards, MineBridge uses DiscordSRV-style minimal embeds:
+MineBridge combines clear player lifecycle embeds with compact DiscordSRV-style embeds for gameplay events:
 
-- **Single-line author identity**: Combines player name, action, and avatar into the author header.
-- **Player Skin Head Avatars**: Automatically fetches 64px head avatars via `SkinAvatarService` (`https://mc-heads.net/avatar/{player}/64`).
-- **No redundant descriptions or fields**: Eliminates bloated fields like `Killer`, `Cause`, or `Victim` when the author or description already conveys the information.
+- **Player Join / First Join / Leave (`PLAYER JOINED`, `WELCOME TO THE SERVER`, `PLAYER LEFT`)**: Restored card embeds featuring configurable message descriptions, inline `Player` and `Status` (`Online` / `Offline`) fields, event timestamps, and the `MineBridge | Minecraft Events` footer (configurable or toggleable to plain text via `player-events.embeds.enabled: false` in `events.yml`).
+- **Deaths, Advancements, Challenges & Server Events**: Compact single-line author/description embeds with player skin head avatars and category accent colors without redundant timestamps or footers (unless overridden via `embeds.footer` in `advanced.yml`).
 
-### Complete Elimination of Redundant Timestamps & Footers
+### Timestamps & Footers
 
-1. **Why Embed Timestamps Were Removed**:
-   Discord natively displays its own message timestamp beside every message and embed posted in a channel. Adding an internal embed timestamp (`setTimestamp()`) creates redundant, duplicate timestamps that clutter channel history. In v1.4.0, default embed timestamps have been completely removed across all event embeds.
-2. **Clean Default Footers**:
-   Default branding footers (`MineBridge | Minecraft Events`) have been removed (`DEFAULT_FOOTER = ""`). An embed footer is displayed **only** if explicitly configured by the administrator under `embeds.footer.text` in `advanced.yml`.
+1. **Lifecycle vs. Gameplay Embeds**:
+   Player join, first-join, and leave embeds include native card timestamps and default footer branding for easy join/leave history scanning, while deaths, advancements, challenges, and server online/offline embeds keep default timestamps and footers omitted (`DEFAULT_FOOTER = ""` unless `embeds.footer.text` is set in `advanced.yml`).
+2. **Customizable Global Footer**:
+   Setting `embeds.footer.text` and `embeds.footer.icon-url` in `advanced.yml` overrides the footer across embeds (with `{server}` placeholder support).
 
 ### Event Types & Accent Color Palette
 
@@ -108,9 +115,9 @@ MineBridge v1.4.0 completely redesigns all Discord event notifications (~60–70
 
 | Event Type | Author Header Format | Color | Description / Body |
 |---|---|---|---|
-| **JOIN** | `Player joined the server` | `#43B581` (Emerald) | No redundant description. |
-| **FIRST JOIN** | `Player joined for the first time!` | `#FAA61A` (Gold) | Clean welcome description. |
-| **LEAVE** | `Player left the server` | `#EF5350` (Soft Red) | No redundant description. |
+| **JOIN** | `PLAYER JOINED` card (`Player`, `Status: Online`) | `#43B581` (Emerald) | Customizable template (`messages.yml`), timestamp & footer; plain text when `embeds.enabled: false`. |
+| **FIRST JOIN** | `WELCOME TO THE SERVER` card (`Player`, `Status: Online`) | `#FAA61A` (Gold) | Custom welcome description, timestamp & footer; plain text when `embeds.enabled: false`. |
+| **LEAVE** | `PLAYER LEFT` card (`Player`, `Status: Offline`) | `#EF5350` (Soft Red) | Customizable template (`messages.yml`), timestamp & footer; plain text when `embeds.enabled: false`. |
 | **DEATH** | `Player` (with head avatar) | `#E74C3C` (Crimson) | Clear death message in description (e.g. `Player fell from a high place`). Redundant killer/cause fields removed. |
 | **ADVANCEMENT** | `Player has made the advancement [Title]` | `#3498DB` (Sky Blue) | Clean category accent, no giant card. |
 | **CHALLENGE** | `Player has completed the challenge [Title]` | `#F1C40F` (Challenge Gold) | Highlighted challenge completion. |
@@ -176,10 +183,10 @@ When Discord users upload images or files, MineBridge formats readable attachmen
 ### Skin Avatar Resolution Service (`SkinAvatarService`)
 
 For Webhook deliveries, MineBridge uses a dedicated, non-blocking avatar resolution engine:
-- Supports `{uuid}` and `{player}` placeholders (default: `https://mc-heads.net/avatar/{uuid}/100`).
-- **Bounded In-Memory TTL Cache**: Caches resolved URLs using `ConcurrentHashMap` (default TTL: 60 minutes, max 2000 entries).
-- **Cache Invalidation**: Automatically clears cached entries on player quit and `/mb reload`.
-- **Graceful Fallback**: Offline or unresolvable skins gracefully fall back to `"Steve"`.
+- Uses `https://mc-heads.net/avatar/{player}/100` by default so both online-mode and cracked/offline-mode servers resolve player skins out of the box, while also supporting `{uuid}` templates (e.g. Crafatar `https://crafatar.com/avatars/{uuid}?overlay`) and `{server}`.
+- **Bounded In-Memory TTL Cache**: Caches resolved URLs in a `ConcurrentHashMap` keyed by `(uuid, playerName, template, serverName)` (default TTL: 60 minutes, max 2000 entries).
+- **Cache Invalidation**: Automatically clears cached entries on player quit and service shutdown/reload.
+- **Graceful Fallback**: Missing UUIDs or resolution errors fall back safely to the configured server webhook avatar (`""` if placeholder-only) without dropping messages.
 
 ### Long Message Splitting (`WebhookMessageSplitter`)
 
@@ -279,4 +286,4 @@ Prefix/Suffix   Fallback Chat    Nicknames     World Aliases     Admin Templates
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

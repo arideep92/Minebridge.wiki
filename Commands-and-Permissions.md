@@ -29,7 +29,7 @@ MineBridge provides an administrative and player command interface under `/mineb
 | Alias | `/mb` |
 | Administrative permission | `minebridge.admin` |
 | Default access | OP |
-| Version documented | 1.4.0 |
+| Version documented | 1.4.3 |
 
 ---
 
@@ -198,7 +198,7 @@ Validates modular configuration candidate in memory and reloads settings live wi
 
 #### First-Boot Recovery
 
-In MineBridge v1.4.0, missing credentials at startup cause the plugin to enter the `INVALID_CONFIGURATION` state rather than disabling itself. When you add your bot token or webhook URL to `config.yml`, running `/minebridge reload` validates the configuration and immediately starts the active services.
+In MineBridge v1.4.3, missing credentials at startup cause the plugin to enter the `INVALID_CONFIGURATION` state rather than disabling itself. When you add your bot token or webhook URL to `config.yml`, running `/minebridge reload` validates the configuration and immediately starts the active services. Integration toggles under `integrations.*.enabled` (including LuckPerms availability in `/mb status`) also update dynamically on reload.
 
 #### Seamless Mode Transitions
 
@@ -306,4 +306,4 @@ Reload configuration and apply mode changes:
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

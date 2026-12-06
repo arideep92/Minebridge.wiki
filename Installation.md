@@ -1,6 +1,6 @@
 # Installation Guide
 
-This guide walks you through installing, configuring, and verifying MineBridge v1.4.0 on your Minecraft server.
+This guide walks you through installing, configuring, and verifying MineBridge v1.4.3 on your Minecraft server.
 
 ---
 
@@ -34,10 +34,10 @@ Before installing MineBridge, ensure you have:
 
 ## Step 1 — Download MineBridge
 
-Download the latest release JAR (`MineBridge-1.4.0.jar`) from official distribution channels:
+Download the latest release JAR (`MineBridge-1.4.3.jar`) from official distribution channels:
 
 - [Modrinth](https://modrinth.com/plugin/minebridge)
-- [GitHub Releases](https://github.com/aridrochatterjee/MineBridge/releases)
+- [GitHub Releases](https://github.com/arideep92/Minebridge/releases)
 
 ---
 
@@ -45,7 +45,7 @@ Download the latest release JAR (`MineBridge-1.4.0.jar`) from official distribut
 
 1. Safely stop your Minecraft server (or upload while running if hot-deployment is supported).
 2. Navigate to your server's root directory and locate the `plugins/` directory.
-3. Place `MineBridge-1.4.0.jar` directly into `plugins/`.
+3. Place `MineBridge-1.4.3.jar` directly into `plugins/`.
 4. Start your server.
 
 ---
@@ -79,7 +79,7 @@ Validate Configuration Candidate
    - `config.yml` — Core mode, connection tokens, and feature toggles.
    - `messages.yml` — Chat relay, player, death, and advancement templates.
    - `events.yml` — Notification routing, channel overrides, and embed styling.
-   - `advanced.yml` — Cross-world chat routing, Markdown formatting translation, and webhook identity.
+   - `advanced.yml` — Cross-world chat routing, Markdown formatting translation, webhook identity/avatar, bot presence, and integrations.
 
 2. **Safe Default State (`INVALID_CONFIGURATION`)**:
    Because `discord.bot-token` is empty by default, MineBridge logs an informative console warning:
@@ -148,11 +148,11 @@ WEBHOOK mode uses asynchronous HTTP requests via OkHttp. No Discord bot account,
    server:
      name: "Survival SMP"
    ```
-5. *(Optional)* Webhook display name and avatar URL can be customized in `advanced.yml`:
+5. *(Optional)* Webhook display name and avatar URL can be customized in `advanced.yml` (the default `avatar-url` uses `{player}` so both online and cracked/offline accounts work automatically):
    ```yaml
    webhook:
      username: "{prefix}{player}"
-     avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
+     avatar-url: "https://mc-heads.net/avatar/{player}/100"
    ```
 
 ---
@@ -161,7 +161,7 @@ WEBHOOK mode uses asynchronous HTTP requests via OkHttp. No Discord bot account,
 
 HYBRID mode combines the high-fidelity visual appeal of webhooks for outbound chat with the bidirectional capabilities of a Discord bot gateway:
 
-- **Minecraft → Discord**: Webhook delivers player messages using dynamic player skin head avatars (`https://mc-heads.net/avatar/{uuid}/100`) and custom display names. The Bot NEVER sends outbound player chat, preventing duplicate messages.
+- **Minecraft → Discord**: Webhook delivers player messages using dynamic player skin head avatars (`https://mc-heads.net/avatar/{player}/100`) and custom display names. The Bot NEVER sends outbound player chat, preventing duplicate messages.
 - **Discord → Minecraft**: Bot gateway listens to the configured Discord channel and relays chat messages into Minecraft. Bot messages and Webhook messages are automatically filtered out, preventing feedback loops.
 - **Event Notifications**: Player joins, leaves, deaths, advancements, and server lifecycle embeds are delivered via **exactly one** configured transport path (`discord.hybrid.event-delivery: WEBHOOK | BOT`, default: `WEBHOOK`).
 - **Failure Resilience**: Webhook delivery and Bot gateway reception operate independently. If the bot disconnects, outbound player chat continues uninterrupted. If the webhook rate-limits, inbound chat continues uninterrupted.
@@ -260,4 +260,4 @@ Simply place any of these plugins into `plugins/` and run `/mb reload`.
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

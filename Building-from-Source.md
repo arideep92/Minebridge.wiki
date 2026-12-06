@@ -1,6 +1,6 @@
 # Building from Source
 
-This guide explains how to compile and package MineBridge v1.4.0 from source code.
+This guide explains how to compile and package MineBridge v1.4.3 from source code.
 
 ---
 
@@ -30,7 +30,7 @@ Before building MineBridge, verify that you have:
 Clone the official MineBridge repository to your local machine:
 
 ```bash
-git clone https://github.com/aridrochatterjee/MineBridge.git
+git clone https://github.com/arideep92/Minebridge.git
 cd MineBridge
 ```
 
@@ -62,7 +62,7 @@ Gradle will automatically download dependencies, compile all Java source files, 
 Once the build completes successfully (`BUILD SUCCESSFUL`), find the compiled plugin file in:
 
 ```text
-build/libs/MineBridge-1.4.0.jar
+build/libs/MineBridge-1.4.3.jar
 ```
 
 ---
@@ -85,11 +85,11 @@ build/reports/tests/test/index.html
 ## Step 5 — Install on Your Test Server
 
 1. Stop your Paper, Purpur, or Spigot test server.
-2. Copy `build/libs/MineBridge-1.4.0.jar` into your server's `plugins/` directory.
+2. Copy `build/libs/MineBridge-1.4.3.jar` into your server's `plugins/` directory.
 3. Start the server.
 4. Verify plugin initialization in the console:
    ```text
-   [INFO] [MineBridge] Enabling MineBridge v1.4.0
+   [INFO] [MineBridge] Enabling MineBridge v1.4.3
    ```
 5. Run `/mb status` in-game or via console to verify integration health.
 
@@ -128,4 +128,4 @@ build/reports/tests/test/index.html
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

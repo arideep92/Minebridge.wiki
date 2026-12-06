@@ -41,7 +41,7 @@ MineBridge is built upon five foundational architectural principles:
 
 ## Three Integration Modes
 
-MineBridge v1.4.0 supports three distinct integration modes configured via `discord.mode` in `config.yml`:
+MineBridge v1.4.3 supports three distinct integration modes configured via `discord.mode` in `config.yml`:
 
 ```
                   Which Integration Mode Do You Need?
@@ -102,12 +102,12 @@ flowchart TD
 
 ## Modular Configuration Architecture
 
-MineBridge v1.4.0 organizes configuration across four specialized YAML files in `plugins/MineBridge/`:
+MineBridge v1.4.3 organizes configuration across four specialized YAML files in `plugins/MineBridge/`:
 
 - **`config.yml`**: Core settings, mode selection (`BOT`, `WEBHOOK`, `HYBRID`), connection credentials, master feature toggles, and server name.
 - **`messages.yml`**: User-facing message templates for chat relay, player joins/leaves, server status, player lists, deaths, and advancements.
-- **`events.yml`**: Event notification routing, channel overrides, minimalistic embed styling, and category filters.
-- **`advanced.yml`**: Advanced settings including cross-world chat routing (`chat-routing.cross-world`), bidirectional Markdown translation toggles, webhook identity, hybrid event delivery transport, and embed footers.
+- **`events.yml`**: Event notification routing, channel overrides, embed toggles/styling, and category filters.
+- **`advanced.yml`**: Advanced settings including cross-world chat routing (`chat-routing.cross-world`), bidirectional Markdown translation toggles, webhook identity/avatar, bot presence/activity, hybrid event delivery transport, integration toggles, and embed footers.
 
 ### Environment Variable Expansion
 
@@ -163,4 +163,4 @@ If none of these plugins are installed, MineBridge functions completely standalo
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

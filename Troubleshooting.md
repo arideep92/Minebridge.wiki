@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This guide covers common issues, error messages, and solutions for administrators installing, configuring, and operating MineBridge v1.4.0.
+This guide covers common issues, error messages, and solutions for administrators installing, configuring, and operating MineBridge v1.4.3.
 
 ---
 
@@ -34,7 +34,7 @@ On a fresh installation or startup with unconfigured credentials, the server con
 Checking `/mb status` reports `INVALID_CONFIGURATION`.
 
 ### Explanation
-In MineBridge v1.4.0, missing credentials do **not** disable the plugin or crash the server. Minecraft event listeners and in-game commands remain active, allowing administrators to configure the plugin without restarting the server.
+In MineBridge v1.4.3, missing credentials do **not** disable the plugin or crash the server. Minecraft event listeners and in-game commands remain active, allowing administrators to configure the plugin without restarting the server.
 
 ### Solution
 1. Open `plugins/MineBridge/config.yml`.
@@ -209,13 +209,13 @@ If player head avatars appear as default Steve or fail to load:
 1. **Network Connectivity to Avatar Provider**:
    - MineBridge resolves player avatars from `https://mc-heads.net`. Verify that your server firewall allows outbound HTTPS to `mc-heads.net`.
 2. **Avatar URL Template in `advanced.yml`**:
-   - Ensure `webhook.avatar-url` is valid:
+   - Ensure `webhook.avatar-url` is valid (default uses `{player}` for online and cracked/offline compatibility):
      ```yaml
      webhook:
-       avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
+       avatar-url: "https://mc-heads.net/avatar/{player}/100"
      ```
-3. **Offline Mode Servers**:
-   - On servers running in offline mode (`online-mode=false`), player UUIDs are generated offline. `SkinAvatarService` automatically falls back to the Steve avatar for unresolvable offline skins.
+3. **Offline / Cracked Mode Servers (`online-mode=false`)**:
+   - Do not use UUID-only templates such as `{uuid}` on offline-mode servers, because offline UUIDs do not match Mojang skin records. Keep the default name-based template (`https://mc-heads.net/avatar/{player}/100`) so cracked/offline accounts resolve player skins cleanly.
 
 ---
 
@@ -267,10 +267,10 @@ If an issue persists:
 1. Run `/mb status` and note the output.
 2. Run `/version` and `/version MineBridge`.
 3. Collect server console logs (scrubbing sensitive bot tokens or webhook URLs).
-4. Open an issue on [MineBridge GitHub Issues](https://github.com/aridrochatterjee/MineBridge/issues).
+4. Open an issue on [MineBridge GitHub Issues](https://github.com/arideep92/Minebridge/issues).
 
 ---
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

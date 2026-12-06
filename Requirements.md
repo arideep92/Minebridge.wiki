@@ -1,6 +1,6 @@
 # Requirements & Prerequisites
 
-This page outlines the system, software, network, and permission requirements for running MineBridge v1.4.0.
+This page outlines the system, software, network, and permission requirements for running MineBridge v1.4.3.
 
 ---
 
@@ -142,4 +142,4 @@ If any or all of these plugins are absent, MineBridge functions completely stand
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)

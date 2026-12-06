@@ -1,6 +1,6 @@
 # Configuration Guide
 
-MineBridge v1.4.0 organizes all settings across **four modular YAML files** in `plugins/MineBridge/`, separating core connection settings, message templates, event notifications, and advanced technical options.
+MineBridge v1.4.3 organizes all settings across **four modular YAML files** in `plugins/MineBridge/`, separating core connection settings, message templates, event notifications, and advanced technical options.
 
 ---
 
@@ -29,7 +29,7 @@ plugins/MineBridge/
 ├── config.yml      # Core settings, connection credentials, mode, and master feature toggles
 ├── messages.yml    # User-facing chat, player, death, and advancement notification templates
 ├── events.yml      # Event notification routing, channel overrides, embed styling, and categories
-└── advanced.yml    # Cross-world routing, Markdown translation toggles, webhook identity, and footers
+└── advanced.yml    # Cross-world routing, Markdown translation, webhook identity/avatar, bot presence, footers, integrations
 ```
 
 All four configuration files are automatically created when MineBridge first boots.
@@ -38,7 +38,7 @@ All four configuration files are automatically created when MineBridge first boo
 
 ## 2. Environment Variable Resolution
 
-MineBridge v1.4.0 supports inline environment variable resolution for sensitive credentials and channel IDs across configuration files:
+MineBridge v1.4.3 supports inline environment variable resolution for sensitive credentials and channel IDs across configuration files:
 
 - `${VAR_NAME}` — Expands the environment variable; flags a configuration error if unset.
 - `${VAR_NAME:default_value}` — Expands the variable, falling back to `default_value` if unset.
@@ -244,13 +244,13 @@ server-events:
 | `player-events.enabled` | `true` | Toggle player join/leave event system. |
 | `player-events.channel-id` | `""` | Channel override for player events (leave empty for primary channel). |
 | `player-events.join` / `leave` / `first-join` | `true` | Individual toggles for each player event type. |
-| `player-events.embeds.enabled` | `true` | Send player events as compact author-style Discord embeds. |
+| `player-events.embeds.enabled` | `true` | Send player join/leave events as classic card embeds (`Player`/`Status` fields + footer); set `false` for plain-text alerts. |
 | `deaths.discord.channel-id` | `""` | Channel override for death notifications (supports `${VAR}`). |
 | `deaths.discord.embed` | `true` | Send death notifications as Discord embeds. |
 | `deaths.discord.color` | `"#E74C3C"` | Sidebar hex color for death embeds (Crimson Red). |
 | `deaths.categories.*` | `true` | Enable/disable individual death categories. |
 | `advancements.discord.channel-id` | `""` | Channel override for advancement embeds (supports `${VAR}`). |
-| `advancements.discord.color` | `"#3498DB"` | Default hex color for advancements (Sky Blue). |
+| `advancements.discord.color` | `"#3498DB"` | Optional embed color override; default `#3498DB` defers to category and challenge (`#F1C40F`) colors. |
 | `advancements.challenges.enabled` | `true` | Toggle challenge advancement notifications (`#F1C40F`). |
 | `advancements.categories.*` | `true` | Enable/disable individual advancement categories. |
 | `server-events.enabled` | `false` | Master toggle for server online/offline notifications. |
@@ -289,10 +289,16 @@ formatting:
 
 webhook:
   username: "{prefix}{player}"
-  avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
+  avatar-url: "https://mc-heads.net/avatar/{player}/100"
 
 hybrid:
   event-delivery: WEBHOOK
+
+bot-presence:
+  status: online
+  activity: playing
+  text: "Minecraft"
+  stream-url: ""
 
 embeds:
   footer:
@@ -324,8 +330,12 @@ migration:
 | `formatting.discord-to-minecraft.*` | `true` | Toggles for converting Discord Markdown into Minecraft `§` codes. |
 | `formatting.discord-to-minecraft.show-attachments` | `true` | Relays Discord upload file names (e.g. `[image.png]`) in Minecraft. |
 | `webhook.username` | `"{prefix}{player}"` | Webhook author display name template. |
-| `webhook.avatar-url` | `"https://mc-heads.net/avatar/{uuid}/100"` | Webhook skin avatar URL template (supports `{uuid}` and `{player}`). |
+| `webhook.avatar-url` | `"https://mc-heads.net/avatar/{player}/100"` | Webhook skin avatar URL template (supports `{player}`, `{uuid}`, `{server}`; name-based default supports offline/cracked accounts). |
 | `hybrid.event-delivery` | `WEBHOOK` | Transport for game event embeds in HYBRID mode: `WEBHOOK` or `BOT`. |
+| `bot-presence.status` | `online` | Discord bot status in BOT/HYBRID modes: `online`, `idle`, `dnd`, `invisible`, or `offline`. |
+| `bot-presence.activity` | `playing` | Bot activity type: `none`, `playing`, `watching`, `listening`, `competing`, or `streaming`. |
+| `bot-presence.text` | `"Minecraft"` | Activity text (max 128 chars; supports `%online%`, `%max%`, `%server%`; player counts refresh every 60s). |
+| `bot-presence.stream-url` | `""` | HTTP(S) stream URL (required when `activity` is `streaming`). |
 | `embeds.footer.text` | `""` | Global embed footer text override (supports `{server}`). Empty by default. |
 | `embeds.footer.icon-url` | `""` | Global embed footer icon URL. |
 | `integrations.<plugin>.enabled` | `true` | Toggle detection for LuckPerms, Vault, Essentials, Multiverse, and PAPI. |
@@ -449,7 +459,13 @@ hybrid:
 
 webhook:
   username: "{prefix}{player}"
-  avatar-url: "https://mc-heads.net/avatar/{uuid}/100"
+  avatar-url: "https://mc-heads.net/avatar/{player}/100"
+
+bot-presence:
+  status: dnd
+  activity: watching
+  text: "%online% players on %server%"
+  stream-url: ""
 
 formatting:
   minecraft-to-discord:
@@ -487,4 +503,4 @@ MineBridge validates the updated files in memory before committing changes. If a
 
 **MineBridge Documentation**  
 Minecraft × Discord Integration  
-[GitHub Repository](https://github.com/aridrochatterjee/MineBridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
+[GitHub Repository](https://github.com/arideep92/Minebridge) · [Modrinth](https://modrinth.com/plugin/minebridge)
